@@ -1,0 +1,49 @@
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { appUrl, rateLimit, tooManyRequests } from "@/lib/core";
+import { ALL_SCOPES, formatScopes, getClient, verifyAccessToken } from "@/lib/identity";
+import { createMcpServer } from "@/lib/surfaces";
+
+// Ported from vybd-agent: remote MCP over Streamable HTTP, stateless, behind our OAuth server.
+export const maxDuration = 300;
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID",
+  "Access-Control-Expose-Headers": "Mcp-Session-Id, WWW-Authenticate",
+};
+
+function unauthorized() {
+  return new Response(JSON.stringify({ error: "invalid_token" }), {
+    status: 401,
+    headers: {
+      ...cors,
+      "Content-Type": "application/json",
+      // Point clients at our OAuth metadata and name the scopes to request; the founder can untick any on consent.
+      "WWW-Authenticate": `Bearer resource_metadata="${appUrl()}/.well-known/oauth-protected-resource/api/mcp", scope="${formatScopes(ALL_SCOPES)}"`,
+    },
+  });
+}
+
+async function handle(req: Request) {
+  const token = await verifyAccessToken(req.headers.get("authorization"));
+  if (!token) return unauthorized();
+  const limit = await rateLimit(`mcp:${token.userId}`, 120, 60);
+  if (!limit.ok) return tooManyRequests(limit.retryAfter, cors);
+
+  const client = await getClient(token.clientId);
+  const server = createMcpServer({ userId: token.userId, clientId: token.clientId, clientName: client?.name, scopes: token.scopes });
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  await server.connect(transport);
+  const res = await transport.handleRequest(req);
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+  return new Response(res.body, { status: res.status, headers });
+}
+
+export const GET = handle;
+export const POST = handle;
+export const DELETE = handle;
+
+export function OPTIONS() {
+  return new Response(null, { status: 204, headers: { ...cors, "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS" } });
+}

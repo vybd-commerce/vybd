@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+:root {
+  /* Vybd design system: white canvas, navy ink, one mint accent (fill only). */
+  --bg: #ffffff;
+  --ink: #0f1b33;
+  --body: #111827;
+  --ink-2: #5b6270;
+  --ink-3: #6b7280;
+  --line: #e7e9ed;
+  --line-strong: #e7e9ed;
+  --divider: #e7e9ed;
+  --subtle: #f3f4f6;
+  --sidebar: #f3f4f6;
+  --selected: #e7e9ed;
+  --tab: #f3f4f6;
+  --panel: #ffffff;
+  --accent: #1bb59b;
+  --accent-hover: #17a088;
+  /* Mint is 2.5:1 on white: labels on mint are dark, accent text on white is navy. */
+  --accent-ink: #111827;
+  --accent-text: #0f1b33;
+  --accent-soft: #e8f7f3;
+  /* mint-deep, 3.4:1 on white: focus rings and accent borders. */
+  --focus: #13987f;
+  --danger: #b42318;
+  --danger-soft: #fdf0ee;
+  --ok: #1f8f4e;
+  /* Motion: things arrive from below and settle; nothing slides sideways. */
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --duration-micro: 200ms;
+  --duration-enter: 350ms;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-body: var(--body);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-divider: var(--divider);
+  --color-subtle: var(--subtle);
+  --color-sidebar: var(--sidebar);
+  --color-selected: var(--selected);
+  --color-tab: var(--tab);
+  --color-panel: var(--panel);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-focus: var(--focus);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+  --color-danger-soft: var(--danger-soft);
+  --font-sans: var(--font-dm-sans);
+  --font-display: var(--font-instrument-serif);
+  --font-mono: var(--font-geist-mono);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--body);
+  font-family: var(--font-dm-sans), -apple-system, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* In the base layer so utilities (e.g. focus-visible:outline-none) can override it. */
+@layer base {
+  a:hover {
+    color: var(--accent-text);
+  }
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+/* Brief field just updated: a short accent wash that fades out. */
+@keyframes brief-flash {
+  from {
+    background-color: var(--accent-soft);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.brief-flash {
+  animation: brief-flash 1.6s ease-out;
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+.streaming-caret::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 14px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  background: var(--ink-3);
+  animation: caret 1s steps(1) infinite;
+}
+
+/* Something that just happened (a message, an activity row) arrives from below. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.arrive {
+  animation: arrive var(--duration-enter) var(--ease-out-quart) both;
+}
+
+.press {
+  transition:
+    transform var(--duration-micro) var(--ease-spring),
+    background-color var(--duration-micro) var(--ease-out-quart),
+    border-color var(--duration-micro) var(--ease-out-quart);
+}
+.press:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brief-flash,
+  .streaming-caret::after,
+  .arrive {
+    animation: none;
+  }
+  .press {
+    transition: none;
+  }
+}

@@ -1,0 +1,89 @@
+import type { Ctx } from "./ctx";
+import type { ToolOutcome } from "./runner";
+import type { ActionClass } from "./tools";
+
+/** M3: beliefs and policy. Every change goes through evaluate() before it runs (rule 4). */
+
+export const VERDICTS = ["auto", "ask", "block"] as const;
+export type Verdict = (typeof VERDICTS)[number];
+
+/** Defaults from the tech doc. Brands override them per class; hard rules always win. */
+export const DEFAULT_MODES: Readonly<Record<ActionClass, Verdict>> = {
+  read: "auto",
+  draft: "auto",
+  instant_tool: "auto", // up to the daily credit limit, then ask
+  delegate: "auto",
+  write_knowledge: "ask",
+  paid_job: "ask",
+  post_gig: "ask",
+  connector_write: "ask",
+};
+
+export const APPROVAL_TTL_HOURS = 72;
+
+export interface ProposedAction {
+  tool: string;
+  actionClass: ActionClass;
+  input: Record<string, unknown>;
+  estCredits: number;
+  /** Same key, same action: retries and resumed runs never apply a change twice. */
+  idempotencyKey: string;
+}
+
+export type PolicyDecision =
+  | { verdict: "auto"; reasons: string[] }
+  | { verdict: "ask"; reasons: string[] }
+  | { verdict: "block"; rule: string; reasons: string[] };
+
+export interface PolicyEngine {
+  /**
+   * Pure decision, no side effects. Raises to at least ask when ctx.tainted or ctx.surface is "mcp"
+   * and the action writes; block when a hard rule fails.
+   */
+  evaluate(action: ProposedAction, ctx: Ctx): Promise<PolicyDecision>;
+}
+
+export type BeliefKind = "voice" | "value" | "rule";
+export interface Belief {
+  id: string;
+  kind: BeliefKind;
+  text: string;
+  /** Deterministic rules can block; judged ones (voice, values) only flag. */
+  check?: { type: "deterministic" | "judged" };
+  version: number;
+}
+
+export interface BeliefService {
+  beliefsFor(ctx: Ctx): Promise<Belief[]>;
+}
+
+export type ApprovalDecision = "approved" | "rejected";
+
+/**
+ * One approval card. Built by the system from the structured action (tool, input, reasons), never from
+ * agent prose, so a persuasive agent can't dress up what it is asking for.
+ */
+export interface ApprovalItem {
+  approvalId: string;
+  actionId: string;
+  tool: string;
+  actionClass: ActionClass;
+  input: Record<string, unknown>;
+  reasons: string[];
+  requestedBy: string;
+  backupApproverId: string | null;
+  createdAt: Date;
+  expiresAt: Date;
+}
+
+export type DecideResult =
+  | { decision: "rejected" }
+  /** `outcome` is what running the approved action returned. */
+  | { decision: "approved"; outcome: ToolOutcome };
+
+export interface ApprovalService {
+  /** The inbox: owners and admins see every pending approval; others see their own requests and those they back up. */
+  listPending(ctx: Ctx): Promise<ApprovalItem[]>;
+  /** Safe to repeat: the same decision twice returns the first result and never runs the action twice. */
+  decide(approvalId: string, decision: ApprovalDecision, ctx: Ctx, note?: string): Promise<DecideResult>;
+}

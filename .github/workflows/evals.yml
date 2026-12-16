@@ -1,0 +1,80 @@
+name: Evals
+
+# Behaviour evals against Claude (P0-18, evals/behaviour). The policy and injection sets use a scripted model
+# and run in ci.yml on every pull request; these call the real model, so they run where the agent can change:
+#   - pull requests that touch the prompt, runtime, tools, policy or the evals: the fast subset, 1 trial
+#   - nightly on main: the full set, 3 trials per case
+# Needs the ANTHROPIC_API_KEY repository secret. Without it, pull request runs skip (forks have no secrets);
+# the nightly run fails instead, so a missing key can't hide a broken gate.
+
+on:
+  pull_request:
+    paths:
+      - "src/lib/runtime/**"
+      - "src/lib/tools/**"
+      - "src/lib/policy/**"
+      - "src/lib/core/runner.ts"
+      - "src/lib/knowledge/brief.ts"
+      - "evals/**"
+      - ".github/workflows/evals.yml"
+  # Nightly full run: off until there is budget for model calls (2026-12-16). Turn on with the repo secret.
+  # schedule:
+  #   - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: fast or full
+        default: fast
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  behaviour:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: vybd
+          POSTGRES_PASSWORD: vybd
+          POSTGRES_DB: agent_vybd_test
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U vybd"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL_OWNER: postgres://vybd:vybd@localhost:5434/agent_vybd_test
+      TEST_DATABASE_URL: postgres://agent_vybd_app:agent_vybd_app@localhost:5434/agent_vybd_test
+      DATABASE_URL: postgres://agent_vybd_app:agent_vybd_app@localhost:5434/agent_vybd_test
+      APP_URL: http://localhost:3000
+      AUTH_SECRET: ci-only-secret-not-used-in-production
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      EVAL_SUITE: ${{ github.event_name == 'schedule' && 'full' || inputs.suite || 'fast' }}
+      EVAL_REQUIRED: ${{ github.event_name == 'schedule' && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Behaviour evals (${{ env.EVAL_SUITE }})
+        run: pnpm exec vitest run --config vitest.evals.config.mts
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results-${{ env.EVAL_SUITE }}-${{ github.run_id }}
+          path: evals/results/
+          if-no-files-found: ignore
+          retention-days: 30
