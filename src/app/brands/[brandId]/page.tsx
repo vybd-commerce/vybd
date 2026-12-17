@@ -68,7 +68,40 @@ export default async function BrainPage({ params }: PageProps<"/brands/[brandId]
               </dl>
             </Card>
 
-            <Card title="Voice, values and rules" meta="beliefs">
+            <Card
+              title="Knowledge"
+              meta={`${view.knowledge.total} item${view.knowledge.total === 1 ? "" : "s"}`}
+              action={
+                <Link href={`${base}/knowledge`} className="text-[13px] text-ink-2 hover:text-ink">
+                  Browse and search →
+                </Link>
+              }
+            >
+              {view.knowledge.recent.length === 0 ? (
+                <p className="text-[13px] text-ink-3">Nothing yet. Add documents and decisions, or let Claude add what it learns; each comes back with its source.</p>
+              ) : (
+                <ul className="-my-1 divide-y divide-line">
+                  {view.knowledge.recent.map((k) => (
+                    <li key={k.id}>
+                      <Link href={`${base}/knowledge/${k.id}`} className="flex items-baseline justify-between gap-4 py-2 text-[14px] text-ink hover:underline">
+                        <span className="min-w-0 truncate">{k.title}</span>
+                        <span className="shrink-0 text-[12px] text-ink-3">{timeAgo(k.updatedAt)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+
+            <Card
+              title="Voice, values and rules"
+              meta="beliefs"
+              action={
+                <Link href={`${base}/beliefs`} className="text-[13px] text-ink-2 hover:text-ink">
+                  {view.canEditDirectly ? "Edit" : "View and suggest"} →
+                </Link>
+              }
+            >
               <p className="text-[13px] text-ink-3">How the brand speaks and what it won&rsquo;t do. Rules are enforced: changes that break one are refused, from anyone.</p>
               <div className="mt-4 grid gap-5 sm:grid-cols-3">
                 <BeliefList title="Voice" items={view.beliefs.voice} />
@@ -168,7 +201,13 @@ function Check({ c }: { c: QualityCheck }) {
       <div className="min-w-0 text-[14px]">
         <p className="text-ink">
           <span className="sr-only">{c.ok ? "OK: " : "Needs a look: "}</span>
-          {c.label}
+          {c.href ? (
+            <Link href={c.href} className="underline underline-offset-2 hover:text-ink-2">
+              {c.label}
+            </Link>
+          ) : (
+            c.label
+          )}
         </p>
         {c.detail && <p className="text-[13px] text-ink-3">{c.detail}</p>}
       </div>

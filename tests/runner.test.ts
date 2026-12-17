@@ -187,17 +187,17 @@ describe("write, auto", () => {
 });
 
 describe("ask", () => {
-  it("creates a pending Action and a 72 h approval, changes nothing, audits and emits", async () => {
+  it("creates a pending Action and an approval that reminds the owner after 72 h, changes nothing, audits and emits", async () => {
     nextDecision = { verdict: "ask", reasons: ["write_knowledge defaults to ask"] };
     const v = (await briefVersion()).output.version;
     const out = await runner.run("update_brief", { field: "name", value: "Rootwell" }, ctx, { idempotencyKey: key() });
     expect(out.status).toBe("pending_approval");
-    const { actionId, approvalId, expiresAt } = out as { actionId: string; approvalId: string; expiresAt: Date };
-    const hours = (expiresAt.getTime() - Date.now()) / 3600_000;
+    const { actionId, approvalId } = out as { actionId: string; approvalId: string };
+    const [approval] = await inBrand((tx) => tx.select().from(schema.approvals).where(eq(schema.approvals.id, approvalId)));
+    expect(approval).toMatchObject({ actionId, decision: "pending", remindedAt: null });
+    const hours = (approval.remindAt.getTime() - Date.now()) / 3600_000;
     expect(hours).toBeGreaterThan(71.9);
     expect(hours).toBeLessThanOrEqual(72);
-    const [approval] = await inBrand((tx) => tx.select().from(schema.approvals).where(eq(schema.approvals.id, approvalId)));
-    expect(approval).toMatchObject({ actionId, decision: "pending" });
     expect((await briefVersion()).output.version).toBe(v);
     expect((await auditFor(actionId)).map((a) => a.event)).toEqual(["core.action.proposed"]);
     expect((await eventsNamed("core.approval.requested")).some((e) => e.payload.approvalId === approvalId)).toBe(true);

@@ -1,36 +1,364 @@
 # agent-vybd
 
-The open-source brand agent that takes a physical product from idea to first sales, with Vybd's people and supply chain behind it.
+**Takes a physical-product brand from idea to first sales,** with a small team and their own AI working together under the brand's rules.
 
-Design, decisions and the build plan live in [`docs/`](docs/README.md). Current work: Phase 0 (system-main), see [`docs/phase-0-plan.md`](docs/phase-0-plan.md).
+A brand gets:
 
-## Run it locally
+- **A brand brain:** one shared place for everything the brand knows (brief, beliefs, knowledge, files, products, suppliers), which every person and every AI works from.
+- **The team and their agents:** each person works in the web app, and their own AI (Claude, connected over MCP) acts for them with the same permissions they have, never more. Private memory and tasks come next.
+- **Stages with tools:** *Shape* the brand (brief, voice, values, rules), then *Validate* it with a market snapshot, a competitor scan, ad and post drafts checked against the brand's voice, and a live landing page that takes a waitlist and refundable pre-order deposits.
+- **Jobs done by people:** work that Vybd operators deliver for the brand, any job they can do (finding suppliers is one example), ordered and tracked inside the app.
+- **One set of rules over all of it:** every change by a person or an AI is checked against the brand's hard rules, goes to the owner for approval when it should, and is logged. Nothing an AI reads can quietly change the brand.
 
-Needs Node 22+ (`.nvmrc` says 24), pnpm and Docker. Dev sign-in uses a magic link printed in the server log.
+### What's built and what's next
 
-```bash
-pnpm install
-cp .env.example .env.local   # then add ANTHROPIC_API_KEY when the agent needs it
-pnpm db:up                   # Postgres 16 + pgvector on port 5434 (dev and test databases)
-pnpm db:migrate              # migrations as the owner, then creates the app role (agent_vybd_app)
-pnpm db:seed                 # optional: Rootwell, the seed brand (maya@, leo@, sam@rootwell.test); safe to run twice
-pnpm dev                     # http://localhost:3000, health check at /api/health
-pnpm worker                  # in a second terminal: runs agent runs and the approval sweep
-pnpm langfuse:up             # optional: local Langfuse for traces, http://localhost:3100 (dev@agent-vybd.local / agent-vybd-local)
+Phase 1 is the pilot: a three-person team on a sample brand runs Shape and Validate end to end and orders a job from an operator. The brand brain is built first because everything else reads from it.
+
+| Part | State |
+| --- | --- |
+| Rules, approvals and audit: one write path, hard rules, the owner's approval settings, approving batches item by item | **built** |
+| Brand brain: brief, beliefs, knowledge with uploads and search, products and variants, suppliers | **built** |
+| Team: roles, invites by email, role changes, removal | **built** |
+| Claude over MCP: reads the brain, proposes changes as requests to the owner | **built** |
+| Private memory per person, tasks and delegation (as MCP tools for each person's Claude) | next |
+| Validate: drafts checked against voice rules, landing page with waitlist and Stripe deposits, the stage path on the brand home | planned |
+| Validate: market snapshot and competitor scan (need paid model calls; until then a founder's own Claude runs them over MCP and saves the results) | planned |
+| Operator jobs: replace the stand-in job system with real ones | planned |
+| After the pilot: Shopify, Slack and Teams, Google Drive and Notion, gigs through vybd-work, seats and credits billing | later |
+
+> **Status: local development only.** Nothing is deployed. There is **no hosted "brand agent"**: each person's agent is their own Claude, connected over MCP. An old built-in chat agent still exists in the code but is switched off and isn't part of the plan (see [Things to know before changing code](#things-to-know-before-changing-code)).
+
+**Contents:** [How it works](#how-it-works) · [Setup](#setup-about-10-minutes) · [Using the app](#using-the-app) · [Connect Claude](#connect-claude-over-mcp) · [Working on the code](#working-on-the-code) · [How to add things](#how-to-add-things) · [Optional services](#optional-services) · [Troubleshooting](#troubleshooting) · [For AI coding assistants](#for-ai-coding-assistants)
+
+---
+
+## How it works
+
+### The people
+
+Each brand has one **owner** and any number of **admins** and **members**.
+
+| Role | Can do |
+| --- | --- |
+| **Owner** | Changes the brand directly (brief, beliefs, knowledge, products, suppliers, settings, team) and approves or rejects everyone else's requests. |
+| **Admin** | Everything a member can, plus: sees restricted items and the Activity log, invites and removes members. Their changes still go to the owner. |
+| **Member** | Reads the brand and proposes changes; every change goes to the owner. |
+
+Someone's own AI (their Claude over MCP) never has more power than they do, and its changes **always** go to the owner, even the owner's own Claude. That's because an AI may have read something untrustworthy (a web page, an uploaded file) that tells it to do something.
+
+### The one write path
+
+Every change, from a web page or from Claude over MCP, is a **tool call** that goes through the same **runner**:
+
+```
+web page / MCP  ──►  runner.run(tool, input, ctx)
+                        │
+                        ├─ checks: is this tool offered here? does this role/scope allow it? is the input valid?
+                        ├─ hard rules (beliefs with a check, e.g. "never price under $30") ──► blocked for everyone
+                        ├─ policy: auto (owner by hand) / ask (everyone else) / block
+                        │
+                        ├─ auto  ──► runs it, in one database transaction
+                        ├─ ask   ──► saves a request in the owner's Approvals inbox (runs later, if approved)
+                        └─ every outcome ──► audit log + live event (the Activity page updates live)
 ```
 
-Checks: `pnpm typecheck && pnpm lint && pnpm test` (tests rebuild `agent_vybd_test` on every run and connect as the app role).
+- **Approvals stay open** until the owner decides. If one waits 72 hours, the owner gets a reminder email (needs the worker; see below).
+- **Batch requests** (for example, an AI proposing 5 knowledge items at once) show as one card, and the owner can approve all or only some of them.
+- **The owner sets what needs approval** per kind of action (Approvals → "What needs approval"). AI apps can never change these settings, or the team.
 
-`pnpm try:mcp start` / `finish "<redirected URL>"` acts like Claude Desktop against a running app over HTTP: OAuth discovery, registration, sign-in, then reads the brief and proposes an edit.
+### Brand data is walled off in the database
 
-Behaviour evals call Claude and cost money: `pnpm eval:fast` (4 cases, about $0.50) or `pnpm eval:full` (8 cases × 3 trials). They need `ANTHROPIC_API_KEY` or an `ant auth login` sign-in, and skip without one. See `docs/contracts.md`, Evals in CI.
+Postgres **row-level security** keeps each brand's rows invisible to every other brand. The app connects as a role that can't bypass it, and brand data is only reachable inside `withBrand()`, which checks membership first. A test (`tests/tenant.test.ts`) fails if any table with a `brand_id` isn't protected. The audit log is insert-only for the app.
 
-A brand's home (`/brands/<id>`) is its brain: the brief, beliefs, quality checks, approvals waiting, recent changes, and the URL for connecting Claude. People edit the brief at `/brands/<id>/brief` (owners and admins save directly; members' edits go to an owner). The chat with the brand agent is off unless `CHAT_ENABLED=1`; it lives at `/brands/<id>/chat`.
+### Tech
 
-The worker uses Claude through `ANTHROPIC_API_KEY` (or an `ant auth login` sign-in). Set `AGENT_MODEL=fake` to run it on a scripted model instead. `pnpm try:runtime start "<message>"` starts a run from the terminal (see `scripts/try-runtime.mts`).
+Next.js 16 (App Router, server actions) · React 19 · Postgres 16 (+ pgvector, not used yet) with row-level security · Drizzle ORM · Auth.js (magic-link email, optional Google/GitHub) · MCP server with OAuth · DBOS for the background worker · Tailwind 4 · Vitest against real Postgres · TypeScript everywhere.
 
-`pnpm db:reset` wipes and rebuilds the local dev database. Stop `pnpm dev` before running `pnpm build`: they share `.next`.
+Search is Postgres full-text search: on 10,000 items, p95 is about 40 ms for a whole MCP call. Meaning-based (vector) search will use pgvector in the same database later.
 
-## Brand data security
+---
 
-The app connects as `agent_vybd_app`, which is not the table owner and can't bypass row-level security. Every brand table only shows the rows of the brand set for the current transaction, so services reach brand data only through `withBrand()` in `src/lib/core/tenant.ts`, which checks membership first. The audit log is insert-only for the app. `tests/tenant.test.ts` finds every table with a `brand_id` column and fails if one isn't protected.
+## Setup (about 10 minutes)
+
+### You need
+
+- **Node.js 24** (see `.nvmrc`). Node 22 also works and is what CI uses; **Node 20 won't run** (pnpm refuses it). With nvm: `nvm install && nvm use`. With Homebrew: `brew install node@24`, then put it first on your `PATH`.
+- **pnpm 10.** Run `corepack enable` once and the right version is used automatically.
+- **Docker** (Docker Desktop on a Mac), running.
+- **No API keys and no paid services.** Everything below runs locally for free.
+
+### 1. Install
+
+```bash
+git clone <repo-url> agent-vybd
+cd agent-vybd
+corepack enable
+pnpm install
+```
+
+### 2. Settings
+
+```bash
+cp .env.example .env.local
+```
+
+Open `.env.local` and change two things:
+
+1. **`AUTH_SECRET`**: run `openssl rand -base64 32` and paste the result. Sign-in fails without it.
+2. **`LANGFUSE_BASE_URL`**: empty it (`LANGFUSE_BASE_URL=`) unless you'll run local tracing ([Optional services](#tracing-with-langfuse)).
+
+Leave everything else as it is. `.env.local` is git-ignored: **never commit it.**
+
+### 3. Database
+
+```bash
+pnpm db:up        # Postgres 16 in Docker, on port 5434 (not 5432, so it won't clash with a local Postgres)
+pnpm db:migrate   # tables, row-level security, database functions and the app's database role
+pnpm db:seed      # Rootwell, a sample candle brand with a team of three
+```
+
+All three are safe to run again.
+
+### 4. Run it
+
+```bash
+pnpm dev          # http://localhost:3000
+```
+
+Sign in with a seed account. **No email is sent in development:** after you enter the address, the sign-in link is printed in the terminal running `pnpm dev`, on a line starting `[auth] Magic link for …`. Open it in the same browser.
+
+| Email | Role in Rootwell |
+| --- | --- |
+| `maya@rootwell.test` | owner |
+| `leo@rootwell.test` | member |
+| `sam@rootwell.test` | member |
+
+Any other address works too: it starts with no brands, ready to create one.
+
+### 5. Check everything works
+
+```bash
+pnpm typecheck && pnpm lint && pnpm test
+```
+
+All green means your setup is right. `pnpm test` uses its own test database (`agent_vybd_test`) and leaves your dev data alone.
+
+---
+
+## Using the app
+
+Sign in as Maya (owner) in one browser and Leo (member) in another (or a private window) to see both sides.
+
+| Page | What's there |
+| --- | --- |
+| **Brain** | The brand's home: the brief, beliefs, quality checks (e.g. a product that breaks a brand rule), what's waiting for approval, recent activity, and the MCP URL for Claude. |
+| **Brief** | What the brand is: one-liner, audience, positioning and so on. Maya's edits save; Leo's go to Approvals. |
+| **Knowledge** | Everything else the brand knows: written notes and uploaded files (PDF, spreadsheet, text, up to 10 MB), searchable, each with its source and who may see it. |
+| **Beliefs** | Voice, values and **hard rules**. A rule can be enforced, for example a price floor or a banned supplier, and then nobody can break it. Every edit is a new version. |
+| **Products** | Shopify-shaped products with options and variants (price, cost, SKU, stock…). Costs are visible to owner and admins only. |
+| **Suppliers** | Who makes what, linked to product variants. Owner and admins only. |
+| **Approvals** | Requests waiting for the owner, each card showing exactly what would change. "What needs approval" holds the owner's settings. |
+| **Activity** | Who did what, live. Owner and admins only. |
+| **Team** | Who's in the brand. The owner invites by email, changes roles and removes people; admins invite and remove members. Invite links are printed in the dev terminal like sign-in links (`[mail] To …`). |
+
+Things worth trying:
+- As Leo, edit the brief → as Maya, approve it in Approvals.
+- Set a product variant's price under $30 → Rootwell's price-floor rule blocks it, even for Maya.
+- As Maya, invite someone on the Team page → open the link from the terminal in a private window and join.
+
+---
+
+## Connect Claude over MCP
+
+The MCP server is at `<APP_URL>/api/mcp` and uses OAuth: on first use, Claude opens a browser page where you sign in and choose what it may do. Over MCP, Claude can read the brief, beliefs, knowledge, products and suppliers, and propose changes to them. **Every change it makes goes to the owner's Approvals inbox.** The team and approval settings are never offered to AI apps.
+
+- **Claude Code (local, no tunnel needed):**
+  ```bash
+  claude mcp add --transport http agent-vybd http://localhost:3000/api/mcp
+  ```
+  Then run `/mcp` inside Claude Code to sign in. *(This setup hasn't been tried with Claude Code yet. If it fails, use the script below to check the server, and tell the team.)*
+- **Claude Desktop or claude.ai:** they connect from the internet, so they need a public URL. Run a tunnel (for example Cloudflare Tunnel), set `APP_URL` in `.env.local` to the tunnel's address, restart `pnpm dev`, then add `https://<tunnel>/api/mcp` under Settings → Connectors.
+- **Without any Claude app:** `pnpm try:mcp start` acts like an MCP client over HTTP (OAuth sign-in, read the brief, propose an edit). It prints a URL to open; after signing in, run `pnpm try:mcp finish "<URL the browser ended on>"`.
+
+---
+
+## Working on the code
+
+### Commands
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | the web app on http://localhost:3000 |
+| `pnpm typecheck` | TypeScript (also regenerates Next.js route types) |
+| `pnpm lint` | ESLint |
+| `pnpm test` | all tests, against a real Postgres test database (rebuilt each run) |
+| `pnpm build` | production build (**stop `pnpm dev` first**: they share `.next/`) |
+| `pnpm worker` | the background worker (see below) |
+| `pnpm db:up` / `pnpm db:down` | start / stop Postgres (data is kept) |
+| `pnpm db:migrate` | apply new migrations |
+| `pnpm db:generate --name=<what>` | create a migration from changes to `src/db/schema.ts` |
+| `pnpm db:reset` | wipe the dev database and rebuild it (then `pnpm db:seed`) |
+| `pnpm db:seed` | add the Rootwell sample brand |
+| `pnpm db:studio` | browse the database in Drizzle Studio |
+| `pnpm try:mcp start` | try the MCP server as a client would |
+
+**Before you push:** `pnpm typecheck && pnpm lint && pnpm test && pnpm build`. CI (`.github/workflows/ci.yml`) runs the same four on every pull request.
+
+**Psql into the dev database:** `docker compose exec db psql -U vybd -d agent_vybd`. This connects as the table owner, so you see every brand's rows. The app itself can't.
+
+### The background worker
+
+```bash
+pnpm worker       # in a second terminal, next to `pnpm dev`
+```
+
+The app works without it. The worker runs every minute and:
+- emails the owner when a request has waited 72 hours (printed in the terminal in development);
+- deletes uploaded files that never became knowledge (rejected or failed), after an hour;
+- runs and resumes chat-agent runs (only if the chat is switched on, which it isn't by default).
+
+It starts without an Anthropic key; only the chat would call the model.
+
+### Where things are
+
+```
+src/app/                  pages, server actions and API routes (Next.js App Router)
+  brands/[brandId]/       the brand pages (brain, brief, knowledge, beliefs, products, suppliers, approvals, activity, team)
+  brands/*-actions.ts     server actions: turn a form into runner.run(...)
+  api/mcp/                the MCP server endpoint
+  oauth/, .well-known/    OAuth for MCP clients
+  invite/[token]/         joining a brand from an invite link
+src/components/workspace/ the UI for those pages
+src/db/schema.ts          every table (Drizzle)
+src/lib/<module>/         the system, one folder per module; import it as @/lib/<module>
+  contracts/              the interfaces and shared types every module implements
+  core/                   the runner (the one write path), tenancy (withBrand), audit, events, mail, storage, tracing
+  identity/               users, brands, team and invites, roles and permissions, OAuth
+  knowledge/              brief, knowledge items, uploads and search
+  products/               products, variants, suppliers
+  policy/                 hard rules, beliefs, approval settings, the approvals inbox
+  tools/                  every tool (web and MCP): one file per area
+  surfaces/               what pages and the MCP server read ("views") and the approval cards
+  runtime/                the agent loop and durable runs (only the switched-off chat uses it)
+  billing/ connectors/ onboarding/ work-bridge/   stand-ins behind contracts, for later phases
+  seed/                   the Rootwell sample brand
+src/lib/system.ts         wires the modules together: runner, registry, approvals, …
+src/worker/               the background worker
+drizzle/                  SQL migrations, in order (generated, plus hand-written RLS and functions)
+tests/                    Vitest tests; each file sets up its own brand in the test database
+evals/                    policy and prompt-injection eval sets (free, part of `pnpm test`) and behaviour evals (paid)
+scripts/                  database setup, seed, try-it scripts
+spikes/                   throwaway experiments; not part of the app
+```
+
+### Things to know before changing code
+
+1. **This is Next.js 16.** APIs differ from older versions. Read the guide in `node_modules/next/dist/docs/` before using a Next.js API you haven't used here (see `AGENTS.md`).
+2. **Every change goes through the runner.** Pages and API routes never write brand data directly. They call `runner.run(tool, input, ctx)` and handle its outcome (`done`, `pending_approval`, `blocked`, `failed`, `denied`).
+3. **Reads go through `withBrand()`** (or a `surfaces/` view that uses it). Without it, row-level security returns nothing. That's intended.
+4. **Import modules through their index**: `@/lib/policy`, never `@/lib/policy/rules`. ESLint enforces this in `src/`. Tests and scripts may reach inside.
+5. **Every new table with brand data needs row-level security** (see [Add a database table](#add-a-database-table-or-column)). The tenant test will fail otherwise.
+6. **Don't call paid APIs.** No real model calls, no `pnpm eval:fast`/`eval:full`, without agreeing on it first: they cost money.
+7. **Don't build on the chat / "brand agent"** (`runtime/`, the `chat` page, `CHAT_ENABLED`). It's switched off and isn't part of the plan. Agents are people's own Claude over MCP.
+8. **Never commit `.env.local`**, uploaded files (`.data/`) or the local-only `docs/` folder (all git-ignored).
+
+---
+
+## How to add things
+
+### Add an npm package
+
+```bash
+pnpm add <package>          # used by the app
+pnpm add -D <package>       # only for development, tests or build
+```
+
+Commit `package.json` and `pnpm-lock.yaml` together. Prefer a well-maintained package, and check it works on Node 22 and 24. If it's only needed on the server, import it from server code only (files with `import "server-only"`).
+
+### Add a database table or column
+
+1. Edit `src/db/schema.ts`.
+2. `pnpm db:generate --name=short_description`. This writes `drizzle/00NN_short_description.sql`.
+3. **For a new brand table**, append row-level security to that SQL file by hand, like the earlier migrations:
+   ```sql
+   --> statement-breakpoint
+   ALTER TABLE my_table ENABLE ROW LEVEL SECURITY;
+   --> statement-breakpoint
+   ALTER TABLE my_table FORCE ROW LEVEL SECURITY;
+   --> statement-breakpoint
+   CREATE POLICY brand_isolation ON my_table FOR ALL USING (brand_id = app_brand_id()) WITH CHECK (brand_id = app_brand_id());
+   ```
+4. `pnpm db:migrate` (your dev database; `pnpm test` migrates the test database itself).
+5. Run `pnpm test`: `tests/tenant.test.ts` checks the new table is protected.
+
+Never edit a migration that has already been merged: add a new one.
+
+### Add a tool (something people or Claude can do)
+
+1. Write it with `appTool({...})` in the right file in `src/lib/tools/`. Give it:
+   - an `input` and `output` schema (zod);
+   - an `actionClass` (`read` for reads; `write_knowledge` for changes to the brand);
+   - where it's offered (`surfaces`);
+   - a `handler` that does the work with the transaction it's given (`db`).
+   
+   Flags: `peopleOnly` (AI apps never see it), `roles` (only these roles may call it at all), `batch` (the owner may approve some of its items).
+2. Add it to that file's export list, which `src/lib/tools/index.ts` collects into `TOOLS`.
+3. Give it a plain name in `src/components/workspace/format.ts` (shown in Activity and Approvals).
+4. If it changes things, add an approval card for it in `src/lib/surfaces/` so the owner sees exactly what would change.
+5. Test it through `runner.run(...)` in `tests/`, as the owner, a member and an agent (`agentCtx`).
+
+### Add a page
+
+Add a folder under `src/app/brands/[brandId]/` with a `page.tsx`. Follow an existing page such as `suppliers/`:
+- the page loads its data from a view in `src/lib/surfaces/`;
+- forms post to a server action in `src/app/brands/*-actions.ts`, which calls `runner.run`.
+
+Add the page to the sidebar in `src/app/brands/[brandId]/layout.tsx`. Check it at desktop and phone widths.
+
+---
+
+## Optional services
+
+None of these are needed to run or develop the app.
+
+| What | Set in `.env.local` | Without it |
+| --- | --- | --- |
+| Real sign-in and invite emails | `AUTH_RESEND_KEY`, `AUTH_EMAIL_FROM` ([Resend](https://resend.com)) | links are printed in the dev terminal |
+| Google / GitHub sign-in | `AUTH_GOOGLE_ID`/`_SECRET`, `AUTH_GITHUB_ID`/`_SECRET` | magic-link email only |
+| Operator accounts (Vybd staff) | `OPERATOR_EMAILS=a@x.com,b@y.com` | nobody is an operator |
+| Where uploads are stored | `UPLOAD_DIR` | `.data/uploads` in the repo folder |
+| Anthropic model (**paid**) | `ANTHROPIC_API_KEY`, `AGENT_MODEL` | only the switched-off chat and paid evals use it; `AGENT_MODEL=fake` gives a free scripted model |
+
+### Tracing with Langfuse
+
+```bash
+pnpm langfuse:up    # http://localhost:3100 — sign in as dev@agent-vybd.local / agent-vybd-local
+```
+
+Set `LANGFUSE_BASE_URL=http://localhost:3100` in `.env.local` (the keys already in `.env.example` match this local instance). `pnpm langfuse:down` stops it.
+
+---
+
+## Troubleshooting
+
+- **`pnpm install` says the Node version is wrong:** you're on Node 20 or older. Switch to 24 (`nvm use`).
+- **Port 5434 is in use:** another container or Postgres has it. Stop it, or change the port in `docker-compose.yml` and in the four database URLs in `.env.local`.
+- **Sign-in link doesn't work:** open it in the same browser, within an hour, and check that `AUTH_SECRET` is set.
+- **A page shows no data, or a query returns nothing:** brand data is only visible inside `withBrand()` (row-level security). A raw query as the app role sees nothing.
+- **`pnpm build` fails while `pnpm dev` is running:** stop the dev server first.
+- **Tests fail with database errors after pulling:** run `pnpm db:migrate` for your dev database. If the test database is in a bad state, `docker compose down -v && pnpm db:up && pnpm db:migrate && pnpm db:seed` rebuilds everything, **deleting your local data**.
+- **The knowledge speed test fails now and then:** it measures timing and can miss its 50 ms budget on a busy machine. Run it again; if it keeps failing, that's a real slowdown.
+- **`Map.groupBy is not a function`:** Node is too old; use 24.
+
+---
+
+## For AI coding assistants
+
+If you're Claude Code (or another coding agent) working in this repo:
+
+- Read this README and `AGENTS.md` first. Follow [Things to know before changing code](#things-to-know-before-changing-code).
+- Use Node 24. If `node -v` is older, prefix commands with the Node 24 path (on a Homebrew Mac: `export PATH=/opt/homebrew/opt/node@24/bin:$PATH`).
+- Before saying a change is done, run `pnpm typecheck && pnpm lint && pnpm test`, and `pnpm build` with the dev server stopped. For UI changes, open the page in a real browser at desktop and phone widths, as both an owner and a member.
+- Use `pnpm db:generate` for migrations, never hand-write the generated part. Do hand-write the row-level security for new brand tables.
+- Don't run paid evals or real model calls, don't commit `.env.local`, and don't push or open pull requests unless asked.
+- If you start a dev server or worker, stop it when you're done.

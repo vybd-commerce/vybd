@@ -1,6 +1,8 @@
 import {
   bigserial,
   boolean,
+  customType,
+  date,
   index,
   integer,
   jsonb,
@@ -12,6 +14,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 // Relative import: drizzle-kit loads this file without the @/ alias.
@@ -21,6 +24,7 @@ import {
   MEMBER_ROLES,
   RUN_STATUSES,
   SURFACES,
+  TRUST_LEVELS,
   VERDICTS,
   VISIBILITIES,
 } from "../lib/contracts";
@@ -50,6 +54,9 @@ export const actionStatus = pgEnum("action_status", [
 ]);
 export const approvalDecision = pgEnum("approval_decision", ["pending", "approved", "rejected", "expired"]);
 export const beliefKind = pgEnum("belief_kind", ["voice", "value", "rule"]);
+export const trustLevel = pgEnum("trust_level", TRUST_LEVELS);
+/** What a knowledge item is. The brief and beliefs have their own versioned tables; product records come later. */
+export const knowledgeKind = pgEnum("knowledge_kind", ["document", "note"]);
 export const usageKind = pgEnum("usage_kind", ["model", "tool", "search", "embedding"]);
 export const ledgerReason = pgEnum("ledger_reason", ["grant", "purchase", "usage", "refund", "adjustment"]);
 
@@ -137,22 +144,28 @@ export const members = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     role: memberRole("role").notNull().default("member"),
     jobTitle: text("job_title"),
-    backupApproverId: userRef("backup_approver_id"),
     joinedAt: timestamp("joined_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.brandId, t.userId] }), index("members_user_idx").on(t.userId)],
 );
 
-/** Reusable invite link. The token is stored hashed. */
+/**
+ * An invite to join a brand, sent by email from the Team page. The token is stored hashed; the link works once, for
+ * the invited address only, until it expires or is revoked. Joining goes through accept_invite() (migration 0020).
+ */
 export const invites = pgTable(
   "invites",
   {
     tokenHash: text("token_hash").primaryKey(),
+    id: uuid("id").notNull().unique().defaultRandom(),
     brandId: brandId(),
+    email: text("email"),
     role: memberRole("role").notNull().default("member"),
     createdBy: userRef("created_by"),
     expiresAt: timestamp("expires_at").notNull(),
     revokedAt: timestamp("revoked_at"),
+    acceptedAt: timestamp("accepted_at"),
+    acceptedBy: userRef("accepted_by"),
     createdAt: created(),
   },
   (t) => [index("invites_brand_idx").on(t.brandId)],
@@ -194,6 +207,246 @@ export const briefVersions = pgTable(
     createdAt: created(),
   },
   (t) => [uniqueIndex("brief_versions_brand_version_idx").on(t.brandId, t.version)],
+);
+
+const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
+
+/**
+ * M2 brand knowledge: one row per item, pointing at its current version. Visibility is restricted, brand or
+ * shareable here; private items are personal memory (M4). Restricted items are seen by the roles listed, or
+ * by owners and admins when none are (canSee in lib/identity, mirrored in the search SQL).
+ */
+export const knowledgeItems = pgTable(
+  "knowledge_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    kind: knowledgeKind("kind").notNull().default("document"),
+    title: text("title").notNull(),
+    /** Where it came from, in words or a link: "call with the wick supplier", a URL, a file name. */
+    origin: text("origin"),
+    trust: trustLevel("trust").notNull().default("internal"),
+    visibility: visibility("visibility").notNull().default("brand"),
+    roles: memberRole("roles").array(),
+    version: integer("version").notNull().default(1),
+    /** The newer item that replaces this one (this season's price list). Kept for history; search leaves it out. */
+    replacedBy: uuid("replaced_by").references((): AnyPgColumn => knowledgeItems.id, { onDelete: "set null" }),
+    /** When to check it again (a price list's end date). Past it, the item is flagged as possibly out of date. */
+    checkBy: date("check_by", { mode: "string" }),
+    /** The last time its content changed or someone confirmed it still holds. */
+    confirmedAt: timestamp("confirmed_at").notNull().defaultNow(),
+    createdBy: userRef("created_by"),
+    createdAt: created(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("knowledge_items_brand_idx").on(t.brandId, t.updatedAt), index("knowledge_items_replaced_by_idx").on(t.replacedBy)],
+);
+
+/** Every version of every item, kept for history. Deleting an item deletes its versions and chunks. */
+export const knowledgeVersions = pgTable(
+  "knowledge_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => knowledgeItems.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    title: text("title").notNull(),
+    text: text("text").notNull(),
+    origin: text("origin"),
+    authorId: userRef("author_id"),
+    /** The Action that wrote this version (an approved request, or the owner's own edit). */
+    actionId: uuid("action_id"),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex("knowledge_versions_item_version_idx").on(t.itemId, t.version)],
+);
+
+/**
+ * An uploaded file and the item made from its text. The bytes live in storage (core/storage.ts) under
+ * storage_key. item_id is empty while the upload waits for the owner's approval; deleting the item deletes this.
+ */
+export const knowledgeFiles = pgTable(
+  "knowledge_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    itemId: uuid("item_id").references(() => knowledgeItems.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    mime: text("mime").notNull(),
+    size: integer("size").notNull(),
+    sha256: text("sha256").notNull(),
+    storageKey: text("storage_key").notNull(),
+    /** Characters of text pulled out of the file. */
+    textChars: integer("text_chars").notNull(),
+    createdBy: userRef("created_by"),
+    createdAt: created(),
+  },
+  (t) => [index("knowledge_files_item_idx").on(t.itemId), index("knowledge_files_brand_idx").on(t.brandId, t.createdAt)],
+);
+
+export const productStatus = pgEnum("product_status", ["active", "draft", "archived"]);
+export const weightUnit = pgEnum("weight_unit", ["g", "kg", "oz", "lb"]);
+
+/**
+ * Product records (M2), shaped like Shopify's so a Shopify import maps field for field: a product with up to
+ * three option names (Size, Scent) and one row per variant (a combination of option values) with its own SKU,
+ * price and stock. Money is numeric, never floating point. `source` and `external_id` say where a record came
+ * from (manual, or a Shopify product id) so a later sync updates instead of duplicating.
+ */
+export const products = pgTable(
+  "products",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    title: text("title").notNull(),
+    /** URL-safe name, unique within the brand (Shopify's handle). */
+    handle: text("handle").notNull(),
+    description: text("description").notNull().default(""),
+    vendor: text("vendor"),
+    productType: text("product_type"),
+    tags: text("tags").array().notNull().default(sql`'{}'::text[]`),
+    status: productStatus("status").notNull().default("active"),
+    /** Option names in order, at most three, e.g. ["Size", "Scent"]. Each variant has a value for each. */
+    options: text("options").array().notNull().default(sql`'{}'::text[]`),
+    /** ISO 4217 code for every price on this product. */
+    currency: text("currency").notNull().default("USD"),
+    source: text("source").notNull().default("manual"),
+    externalId: text("external_id"),
+    version: integer("version").notNull().default(1),
+    createdBy: userRef("created_by"),
+    createdAt: created(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("products_brand_handle_idx").on(t.brandId, t.handle),
+    uniqueIndex("products_brand_external_idx").on(t.brandId, t.source, t.externalId).where(sql`external_id is not null`),
+    index("products_brand_updated_idx").on(t.brandId, t.updatedAt),
+  ],
+);
+
+export const productVariants = pgTable(
+  "product_variants",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    /** The option values joined, e.g. "8 oz / Oak"; "Default" for a product without options. */
+    title: text("title").notNull(),
+    option1: text("option1"),
+    option2: text("option2"),
+    option3: text("option3"),
+    sku: text("sku"),
+    barcode: text("barcode"),
+    price: numeric("price", { precision: 12, scale: 2 }).notNull(),
+    compareAtPrice: numeric("compare_at_price", { precision: 12, scale: 2 }),
+    /** What one unit costs the brand. Shown only to roles that see restricted knowledge (owner, admin). */
+    cost: numeric("cost", { precision: 12, scale: 2 }),
+    /** Units in stock; null when not tracked. */
+    inventoryQuantity: integer("inventory_quantity"),
+    weight: numeric("weight", { precision: 10, scale: 3 }),
+    weightUnit: weightUnit("weight_unit"),
+    externalId: text("external_id"),
+  },
+  (t) => [
+    index("product_variants_product_idx").on(t.productId, t.position),
+    uniqueIndex("product_variants_brand_sku_idx").on(t.brandId, t.sku).where(sql`sku is not null`),
+  ],
+);
+
+/**
+ * The brand's suppliers: who makes or sells it what. Procurement details (contact, terms, costs) are shown only to
+ * roles that see restricted knowledge (owner, admin). The brand's "banned supplier" hard rules apply by name.
+ */
+export const suppliers = pgTable(
+  "suppliers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    name: text("name").notNull(),
+    /** Who to talk to and how: a person, an email, a phone number. */
+    contact: text("contact"),
+    website: text("website"),
+    /** Where it ships from. */
+    location: text("location"),
+    /** Days from order to delivery, typically. */
+    leadTimeDays: integer("lead_time_days"),
+    /** Smallest order it accepts, in units. */
+    minOrderQuantity: integer("min_order_quantity"),
+    /** The currency its prices are in. */
+    currency: text("currency").notNull().default("USD"),
+    notes: text("notes").notNull().default(""),
+    version: integer("version").notNull().default(1),
+    createdBy: userRef("created_by"),
+    createdAt: created(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("suppliers_brand_name_idx").on(t.brandId, sql`lower(${t.name})`)],
+);
+
+/** Which suppliers supply a product variant, with the supplier's own code and unit cost. Rewritten with the variant. */
+export const variantSuppliers = pgTable(
+  "variant_suppliers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    variantId: uuid("variant_id")
+      .notNull()
+      .references(() => productVariants.id, { onDelete: "cascade" }),
+    supplierId: uuid("supplier_id")
+      .notNull()
+      .references(() => suppliers.id, { onDelete: "cascade" }),
+    /** First is the main supplier. */
+    position: integer("position").notNull(),
+    /** The supplier's code for it. */
+    supplierSku: text("supplier_sku"),
+    /** What the supplier charges for one unit, in the supplier's currency. */
+    unitCost: numeric("unit_cost", { precision: 12, scale: 2 }),
+  },
+  (t) => [uniqueIndex("variant_suppliers_variant_supplier_idx").on(t.variantId, t.supplierId), index("variant_suppliers_supplier_idx").on(t.supplierId)],
+);
+
+/** Every version of every product, as a snapshot, for history. */
+export const productVersions = pgTable(
+  "product_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    productId: uuid("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    snapshot: jsonb("snapshot").notNull(),
+    authorId: userRef("author_id"),
+    actionId: uuid("action_id"),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex("product_versions_product_version_idx").on(t.productId, t.version)],
+);
+
+/** The current version of each item, cut into passages for full-text search. Rebuilt when an item changes. */
+export const knowledgeChunks = pgTable(
+  "knowledge_chunks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => knowledgeItems.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    ordinal: integer("ordinal").notNull(),
+    /** The item's title, repeated on each passage so a title match ranks above a match in the body. */
+    title: text("title").notNull(),
+    text: text("text").notNull(),
+    tsv: tsvector("tsv")
+      .notNull()
+      .generatedAlwaysAs(sql`setweight(to_tsvector('english', title), 'A') || to_tsvector('english', text)`),
+  },
+  (t) => [index("knowledge_chunks_item_idx").on(t.itemId), index("knowledge_chunks_tsv_idx").using("gin", t.tsv)],
 );
 
 export const conversations = pgTable(
@@ -298,6 +551,8 @@ export const actions = pgTable(
     tool: text("tool").notNull(),
     actionClass: actionClass("action_class").notNull(),
     input: jsonb("input").$type<Record<string, unknown>>().notNull(),
+    /** Set when the owner approved only part of a batch: what runs. `input` keeps the request as it was asked. */
+    approvedInput: jsonb("approved_input").$type<Record<string, unknown>>(),
     idempotencyKey: text("idempotency_key").notNull(),
     estCredits: numeric("est_credits", { precision: 14, scale: 4 }).notNull().default("0"),
     verdict: verdict("verdict").notNull(),
@@ -325,9 +580,12 @@ export const approvals = pgTable(
       .references(() => actions.id, { onDelete: "cascade" }),
     decision: approvalDecision("decision").notNull().default("pending"),
     approverId: userRef("approver_id"),
-    backupApproverId: userRef("backup_approver_id"),
     note: text("note"),
-    expiresAt: timestamp("expires_at").notNull(),
+    /** Requests stay open until the owner decides; once this passes, the worker emails the owner a reminder. */
+    remindAt: timestamp("remind_at")
+      .notNull()
+      .default(sql`now() + interval '72 hours'`),
+    remindedAt: timestamp("reminded_at"),
     decidedAt: timestamp("decided_at"),
     createdAt: created(),
   },
@@ -363,11 +621,34 @@ export const beliefs = pgTable(
     text: text("text").notNull(),
     check: jsonb("check").$type<Record<string, unknown>>(),
     version: integer("version").notNull().default(1),
+    /** Off: kept with its history, but not shown to agents or enforced. */
     active: boolean("active").notNull().default(true),
     createdBy: userRef("created_by"),
     createdAt: created(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [index("beliefs_brand_idx").on(t.brandId, t.kind)],
+);
+
+/** Every version of a belief, so a loosened or removed rule can always be seen and put back. */
+export const beliefVersions = pgTable(
+  "belief_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    beliefId: uuid("belief_id")
+      .notNull()
+      .references(() => beliefs.id, { onDelete: "cascade" }),
+    version: integer("version").notNull(),
+    kind: beliefKind("kind").notNull(),
+    text: text("text").notNull(),
+    check: jsonb("check").$type<Record<string, unknown>>(),
+    active: boolean("active").notNull(),
+    authorId: userRef("author_id"),
+    actionId: uuid("action_id"),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex("belief_versions_belief_version_idx").on(t.beliefId, t.version)],
 );
 
 /** Append-only (the app role may only insert and read). References, not content. */

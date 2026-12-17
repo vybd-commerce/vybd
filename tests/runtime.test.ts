@@ -7,7 +7,7 @@ import type { Ctx } from "@/lib/contracts";
 import { personCtx } from "@/lib/core/ctx";
 import { withBrand } from "@/lib/core/tenant";
 import { createBrand } from "@/lib/identity/brands";
-import { createApprovalService, expireDueApprovals } from "@/lib/policy/approvals";
+import { createApprovalService, remindOwners } from "@/lib/policy/approvals";
 import { inlineDispatcher } from "@/lib/runtime/dispatch";
 import { createEngine, MAX_TURNS } from "@/lib/runtime/engine";
 import { scriptedModel, type ModelRequest } from "@/lib/runtime/model";
@@ -78,7 +78,33 @@ describe("chat", () => {
     // The model saw the brand context, tagged with its source, and the tool's result.
     expect(model.requests[0].system).toMatch(/<source kind="brand" id="[^"]+">Name: Rootwell/);
     expect(model.requests[0].system).toMatch(/<source kind="belief" type="rule">Never sell under \$30<\/source>/);
-    expect(model.requests[0].tools.map((t) => t.name)).toEqual(["fetch_url", "get_brand_context", "get_brief", "propose_brief_edit", "update_brief"]);
+    expect(model.requests[0].tools.map((t) => t.name)).toEqual([
+      "add_belief",
+      "add_knowledge",
+      "create_product",
+      "create_supplier",
+      "delete_knowledge_item",
+      "delete_product",
+      "delete_supplier",
+      "fetch_url",
+      "find_products",
+      "find_suppliers",
+      "get_belief",
+      "get_brand_context",
+      "get_brief",
+      "get_knowledge_item",
+      "get_product",
+      "get_supplier",
+      "list_beliefs",
+      "list_knowledge",
+      "propose_brief_edit",
+      "search_knowledge",
+      "update_belief",
+      "update_brief",
+      "update_knowledge_item",
+      "update_product",
+      "update_supplier",
+    ]);
     expect(JSON.parse(results(model.requests[1])[0].content as string)).toMatchObject({ brand: { name: "Rootwell" } });
 
     const steps = await inBrand((tx) => tx.select().from(schema.runSteps).where(eq(schema.runSteps.runId, runId)).orderBy(asc(schema.runSteps.seq)));
@@ -159,20 +185,16 @@ describe("pausing for approval", () => {
     expect(sent[0].is_error).toBeUndefined();
   });
 
-  it("expired approvals resume the run through the sweep, which is safe to repeat", async () => {
-    const { model, runtime, dispatcher } = setup([
+  it("a run waiting for approval stays paused past 72 hours: the reminder sweep doesn't end or resume it", async () => {
+    const { runtime, dispatcher } = setup([
       { tools: [{ name: "update_brief", input: { fields: { channels: ["Etsy"] } } }] },
-      { text: "Nobody approved it, so I left channels alone." },
+      { text: "Done." },
     ]);
     const { runId } = await runtime.startRun({ agentId, message: "We sell on Etsy" }, owner);
-    await expireDueApprovals(new Date(Date.now() + 73 * 3600 * 1000));
-    const ready = (await runtime.readyToResume()).filter((r) => r.runId === runId);
-    expect(ready).toHaveLength(1);
-    await dispatcher.resume(ready[0], ready[0].key);
-    await dispatcher.resume(ready[0], ready[0].key);
-    expect(dispatcher.ended).toEqual(["waiting", "done"]);
-    expect(results(model.requests[1])[0]).toMatchObject({ is_error: true, content: expect.stringMatching(/expired/) });
+    await remindOwners(new Date(Date.now() + 73 * 3600 * 1000), async () => {});
     expect((await runtime.readyToResume()).filter((r) => r.runId === runId)).toEqual([]);
+    expect(dispatcher.ended).toEqual(["waiting"]);
+    expect((await runtime.getRun(runId, owner))?.waitingFor).toMatchObject({ approvalId: expect.any(String) });
   });
 });
 

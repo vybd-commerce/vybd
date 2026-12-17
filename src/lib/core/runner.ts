@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type Tx } from "@/db";
 import {
-  APPROVAL_TTL_HOURS,
+  APPROVAL_REMIND_AFTER_HOURS,
   estimateCredits,
   type Ctx,
   type PolicyDecision,
@@ -74,7 +74,7 @@ export function createToolRunner({ registry, policy, now = () => new Date() }: D
       case "pending_approval":
       case "approved": {
         const [a] = await tx.select().from(schema.approvals).where(eq(schema.approvals.actionId, row.id));
-        return { status: "pending_approval", actionId: row.id, approvalId: a.id, expiresAt: a.expiresAt };
+        return { status: "pending_approval", actionId: row.id, approvalId: a.id };
       }
       case "blocked":
         return { status: "blocked", actionId: row.id, rule: String(row.result?.rule ?? "policy"), reasons: row.reasons };
@@ -144,15 +144,8 @@ export function createToolRunner({ registry, policy, now = () => new Date() }: D
 
         if (decision.verdict === "ask") {
           const [row] = await tx.insert(schema.actions).values({ ...values, status: "pending_approval" }).returning();
-          const [member] = await tx
-            .select({ backup: schema.members.backupApproverId })
-            .from(schema.members)
-            .where(and(eq(schema.members.brandId, ctx.brandId), eq(schema.members.userId, ctx.principalId)));
-          const expiresAt = new Date(now().getTime() + APPROVAL_TTL_HOURS * 3600_000);
-          const [approval] = await tx
-            .insert(schema.approvals)
-            .values({ brandId: ctx.brandId, actionId: row.id, expiresAt, backupApproverId: member?.backup ?? null })
-            .returning();
+          const remindAt = new Date(now().getTime() + APPROVAL_REMIND_AFTER_HOURS * 3600_000);
+          const [approval] = await tx.insert(schema.approvals).values({ brandId: ctx.brandId, actionId: row.id, remindAt }).returning();
           await audit(tx, { ...base(ctx), event: "core.action.proposed", actionId: row.id, refs: { ...refs, approvalId: approval.id } });
           await emit(tx, {
             name: "core.approval.requested",
@@ -160,7 +153,7 @@ export function createToolRunner({ registry, policy, now = () => new Date() }: D
             actor: ctx.actor,
             payload: { actionId: row.id, approvalId: approval.id, tool: tool.name },
           });
-          return { status: "pending_approval", actionId: row.id, approvalId: approval.id, expiresAt };
+          return { status: "pending_approval", actionId: row.id, approvalId: approval.id };
         }
 
         const [row] = await tx.insert(schema.actions).values({ ...values, status: "approved" }).returning();
@@ -199,6 +192,12 @@ export function createToolRunner({ registry, policy, now = () => new Date() }: D
     if (!tool) return { status: "denied", reason: "unknown_tool", message: `No tool named ${name}` };
     if (tool.surfaces && !tool.surfaces.includes(ctx.surface)) {
       return { status: "denied", reason: "surface", message: `${name} isn't available on ${ctx.surface}` };
+    }
+    if (tool.peopleOnly && ctx.actor.kind !== "person") {
+      return { status: "denied", reason: "people_only", message: `${name} can only be used by a person, on its settings page` };
+    }
+    if (tool.roles && !tool.roles.includes(ctx.role)) {
+      return { status: "denied", reason: "role", message: `Your role in this brand can't use ${name}` };
     }
     if (!visibleTo(tool, { surface: ctx.surface, scopes: ctx.scopes })) {
       return { status: "denied", reason: "scope", message: `${name} needs the ${tool.scope} permission` };
@@ -273,6 +272,10 @@ export function createToolRunner({ registry, policy, now = () => new Date() }: D
       });
     },
 
+    batchKeyOf(name) {
+      return registry.get(name)?.batch?.key;
+    },
+
     executeApproved(actionId, ctx) {
       return tracer.span("tool (approved)", spanAttrs(ctx, "approved action"), async (span) => {
         const out = await executeApprovedUntraced(actionId, ctx);
@@ -294,7 +297,7 @@ export function createToolRunner({ registry, policy, now = () => new Date() }: D
         }
         const tool = registry.get(row.tool);
         if (!tool) throw new InvalidStateError(`Tool ${row.tool} no longer exists`);
-        const output = await execute(tool, row.input, ctx, tx, row.id);
+        const output = await execute(tool, row.approvedInput ?? row.input, ctx, tx, row.id);
         await tx
           .update(schema.actions)
           .set({ status: "executed", result: { output }, executedAt: now() })

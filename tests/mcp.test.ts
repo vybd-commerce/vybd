@@ -44,9 +44,23 @@ afterAll(async () => {
 });
 
 describe("listing", () => {
-  it("a read-only token sees the reads and proposals; a write token also sees update_brief", async () => {
+  it("a read-only token sees the reads and proposals; a write token also sees the writes", async () => {
     const read = await connect(ownerId, ["brand:read"]);
-    expect((await read.listTools()).tools.map((t) => t.name).sort()).toEqual(["get_brand_context", "get_brief", "list_brands", "propose_brief_edit"]);
+    expect((await read.listTools()).tools.map((t) => t.name).sort()).toEqual([
+      "find_products",
+      "find_suppliers",
+      "get_belief",
+      "get_brand_context",
+      "get_brief",
+      "get_knowledge_item",
+      "get_product",
+      "get_supplier",
+      "list_beliefs",
+      "list_brands",
+      "list_knowledge",
+      "propose_brief_edit",
+      "search_knowledge",
+    ]);
     const write = await connect(ownerId, ["brand:read", "brand:write"]);
     const tools = (await write.listTools()).tools;
     const update = tools.find((t) => t.name === "update_brief")!;

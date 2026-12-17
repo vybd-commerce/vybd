@@ -4,7 +4,7 @@ import type { BriefFields, KnowledgeSeed } from "@/lib/knowledge";
 
 /**
  * Rootwell, the seed brand (docs/user-journey.md): an established candle brand with an owner, a marketer and an
- * ops lead (the owner's backup approver). Every module tests against this one brand, team and data set
+ * ops lead. Every module tests against this one brand, team and data set
  * (tech doc rule 15). Data only: src/lib/seed/index.ts writes it.
  */
 
@@ -46,7 +46,8 @@ export function rootwellKnowledge(ownerId: string, marketerId: string): Knowledg
   return [
     {
       title: "Brand story",
-      text: "Rootwell sells plant-wax candles poured in small batches in Portland. Every scent comes from real botanicals.",
+      text: "Rootwell sells plant-wax candles poured in small batches in Oakland. Every scent comes from real botanicals.",
+      origin: "Founder's notes, 2025",
       source: "document",
       trust: "trusted",
       visibility: "brand",
@@ -54,6 +55,7 @@ export function rootwellKnowledge(ownerId: string, marketerId: string): Knowledg
     {
       title: "Winter collection plan",
       text: "The winter collection has three scents: cedar, smoked orange and fir. Launch is planned for the first week of November.",
+      origin: "Planning call, 3 Sep",
       source: "document",
       trust: "trusted",
       visibility: "brand",
@@ -61,13 +63,14 @@ export function rootwellKnowledge(ownerId: string, marketerId: string): Knowledg
     {
       title: "Cost sheet",
       text: "Unit cost per 8 oz candle is $9.80, including wax, wick, jar and label. Margin at $34 retail is 71%.",
+      origin: "Cost sheet.xlsx",
       source: "product_record",
       trust: "trusted",
       visibility: "restricted",
     },
     {
       title: "Supplier brief for contributors",
-      text: "We need a cotton or wood wick supplier who can ship 5,000 wicks a month to Portland, with lead-free burn test reports.",
+      text: "We need a cotton or wood wick supplier who can ship 5,000 wicks a month to Oakland, with lead-free burn test reports.",
       source: "document",
       trust: "trusted",
       visibility: "shareable",

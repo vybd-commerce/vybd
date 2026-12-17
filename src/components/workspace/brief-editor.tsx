@@ -9,7 +9,7 @@ interface BriefEditorProps {
   brandId: string;
   version: number;
   fields: Field[];
-  /** Owners and admins save straight away; members' edits go to an owner for approval. */
+  /** The owner saves straight away; everyone else's edits go to the owner for approval. */
   appliesDirectly: boolean;
 }
 
@@ -78,7 +78,7 @@ export function BriefEditor({ brandId, version, fields, appliesDirectly }: Brief
           ) : state.notice ? (
             <p className="text-ink">{state.notice}</p>
           ) : (
-            <p className="text-ink-3">{appliesDirectly ? "Changes save as a new version straight away." : "An owner approves your changes before they count."}</p>
+            <p className="text-ink-3">{appliesDirectly ? "Changes save as a new version straight away." : "The owner approves your changes before they count."}</p>
           )}
         </div>
         <button

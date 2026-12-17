@@ -1,0 +1,1 @@
+ALTER TABLE "actions" ADD COLUMN "approved_input" jsonb;

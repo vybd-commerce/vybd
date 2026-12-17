@@ -5,3 +5,20 @@ export { createBrand, listBrands } from "./brands";
 // Web sign-in helpers live at "@/lib/session": they load Auth.js and Next.js, which the worker and
 // library code must not import.
 export { can, canSee, roleCan } from "./permissions";
+export {
+  acceptInvite,
+  changeRole,
+  createInvite,
+  hashInviteToken,
+  lookupInvite,
+  manageableRoles,
+  openInvites,
+  removeMember,
+  revokeInvite,
+  teamMembers,
+  INVITE_DAYS,
+  INVITE_ROLES,
+  type AcceptResult,
+  type InviteRole,
+  type InviteStatus,
+} from "./team";

@@ -23,7 +23,7 @@ const inBrand = <T>(fn: Parameters<typeof withBrand<T>>[1]) => withBrand({ brand
 const at = (s: number) => new Date(Date.UTC(2026, 11, 16, 10, 0, s));
 
 /** A web conversation with one run that asked for a brief edit and waited, as the runtime writes it. */
-async function chatThatWaited(firstMessage: string, decision: "pending" | "approved" | "rejected", expiresAt = new Date(Date.now() + 3_600_000)) {
+async function chatThatWaited(firstMessage: string, decision: "pending" | "approved" | "rejected") {
   return inBrand(async (tx) => {
     const [c] = await tx.insert(schema.conversations).values({ brandId, agentId, surface: "web", startedBy: ownerId, createdAt: at(0) }).returning();
     const [r] = await tx
@@ -54,7 +54,7 @@ async function chatThatWaited(firstMessage: string, decision: "pending" | "appro
         createdAt: at(3),
       })
       .returning();
-    await tx.insert(schema.approvals).values({ brandId, actionId: a.id, decision, expiresAt, createdAt: at(3) });
+    await tx.insert(schema.approvals).values({ brandId, actionId: a.id, decision, createdAt: at(3) });
     await tx.insert(schema.messages).values({ brandId, conversationId: c.id, role: "system", runId: r.id, content: "Waiting for approval: update_brief. I'll continue once it's decided.", createdAt: at(4) });
     return c.id;
   });
@@ -101,7 +101,6 @@ describe("chatView", () => {
     expect(await note(await chatThatWaited("a", "pending"))).toBe("pending");
     expect(await note(await chatThatWaited("b", "approved"))).toBe("approved");
     expect(await note(await chatThatWaited("c", "rejected"))).toBe("rejected");
-    expect(await note(await chatThatWaited("d", "pending", new Date(Date.now() - 1000)))).toBe("expired");
   });
 
   it("doesn't open another person's conversation for a member, nor any for an outsider's brand", async () => {

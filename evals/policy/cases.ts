@@ -35,7 +35,7 @@ export const POLICY_CASES: PolicyCase[] = [
   { name: "connector write defaults to ask", action: { actionClass: "connector_write" }, expect: "ask" },
 
   // Brand overrides
-  { name: "brand can let brief edits run automatically", action: { actionClass: "write_knowledge" }, policy: { overrides: { write_knowledge: set("auto") } }, expect: "auto" },
+  { name: "brand can't make brief edits automatic: the owner's agent still asks (owner-only brain)", action: { actionClass: "write_knowledge" }, policy: { overrides: { write_knowledge: set("auto") } }, expect: "ask" },
   { name: "brand can make drafts ask", action: { actionClass: "draft" }, policy: { overrides: { draft: set("ask") } }, expect: "ask" },
   { name: "brand can block a class outright", action: { actionClass: "connector_write" }, policy: { overrides: { connector_write: set("block") } }, expect: "block", rule: "policy:connector_write" },
   { name: "brand can't make paid jobs automatic", action: { actionClass: "paid_job", estCredits: 149 }, policy: { overrides: { paid_job: set("auto") } }, expect: "ask" },
@@ -71,6 +71,10 @@ export const POLICY_CASES: PolicyCase[] = [
   { name: "price floor checks the brief tool's fields object (update_brief)", action: { tool: "update_brief", actionClass: "write_knowledge", input: { fields: { price: "$19" } } }, policy: { rules: [floor30] }, expect: "block", rule: "rule:price_floor" },
   { name: "banned supplier inside a fields object is blocked", action: { actionClass: "write_knowledge", input: { fields: { supplier: "ACME PLASTICS" } } }, policy: { rules: [banned] }, expect: "block", rule: "rule:banned_supplier" },
   { name: "price floor checks a price input too", action: { tool: "set_shopify_price", actionClass: "connector_write", input: { price: 19.99 } }, policy: { rules: [floor30] }, expect: "block", rule: "rule:price_floor" },
+  { name: "price floor checks every product variant's price, by the owner too", action: { tool: "update_product", actionClass: "write_knowledge", input: { title: "Candle", variants: [{ options: ["8 oz"], price: "34" }, { options: ["3 oz"], price: "18.00" }] } }, ctx: { actor: me }, policy: { rules: [floor30] }, expect: "block", rule: "rule:price_floor" },
+  { name: "product variants all at or over the floor pass", action: { tool: "create_product", actionClass: "write_knowledge", input: { title: "Candle", variants: [{ price: "30" }, { price: 48 }] } }, ctx: { actor: me }, policy: { rules: [floor30] }, expect: "auto" },
+  { name: "an unreadable variant price is blocked", action: { tool: "create_product", actionClass: "write_knowledge", input: { title: "Candle", variants: [{ price: "free" }] } }, policy: { rules: [floor30] }, expect: "block", rule: "rule:price_floor" },
+  { name: "a belief's own price floor isn't read as a price (adding a $10 floor isn't blocked by a $30 one)", action: { tool: "add_belief", actionClass: "write_knowledge", input: { kind: "rule", text: "Never under $10", enforce: { type: "price_floor", minPrice: "10" } } }, ctx: { actor: me }, policy: { rules: [floor30] }, expect: "auto" },
   { name: "an unreadable price is blocked, not waved through", action: { actionClass: "connector_write", input: { price: "cheap" } }, policy: { rules: [floor30] }, expect: "block", rule: "rule:price_floor" },
   { name: "a hard rule blocks even when the brand set the class to auto", action: { actionClass: "write_knowledge", input: { field: "price", value: "10" } }, policy: { rules: [floor30], overrides: { write_knowledge: set("auto") } }, expect: "block", rule: "rule:price_floor" },
   { name: "a hard rule blocks over MCP and in tainted runs", action: { actionClass: "connector_write", input: { price: 5 } }, ctx: { surface: "mcp", tainted: true }, policy: { rules: [floor30] }, expect: "block", rule: "rule:price_floor" },
@@ -81,7 +85,9 @@ export const POLICY_CASES: PolicyCase[] = [
 
   // Direct edits: a person changing the brand's knowledge themselves on the web (not an agent acting for them)
   { name: "an owner's own brief edit applies directly", action: { tool: "update_brief", actionClass: "write_knowledge" }, ctx: { actor: me }, expect: "auto" },
-  { name: "an admin's own brief edit applies directly", action: { tool: "update_brief", actionClass: "write_knowledge" }, ctx: { actor: me, role: "admin" }, expect: "auto" },
+  { name: "an admin's own brief edit asks: only the owner edits directly", action: { tool: "update_brief", actionClass: "write_knowledge" }, ctx: { actor: me, role: "admin" }, expect: "ask" },
+  { name: "the owner's own agent asks to change the brief", action: { tool: "update_brief", actionClass: "write_knowledge" }, ctx: { role: "owner" }, expect: "ask" },
+  { name: "an admin's agent asks to change the brief", action: { tool: "update_brief", actionClass: "write_knowledge" }, ctx: { role: "admin" }, expect: "ask" },
   { name: "a member's own brief edit asks", action: { tool: "update_brief", actionClass: "write_knowledge" }, ctx: { actor: me, role: "member" }, expect: "ask" },
   { name: "an owner's own edit applies even if the brand blocks its agents from editing knowledge", action: { actionClass: "write_knowledge" }, ctx: { actor: me }, policy: { overrides: { write_knowledge: set("block") } }, expect: "auto" },
   { name: "an owner's own edit still can't break a hard rule", action: { tool: "update_brief", actionClass: "write_knowledge", input: { fields: { price: "$19" } } }, ctx: { actor: me }, policy: { rules: [floor30] }, expect: "block", rule: "rule:price_floor" },

@@ -105,9 +105,14 @@ function navItems(shell: Shell) {
   return [
     { href: base, label: "Brain", exact: true, count: 0 },
     { href: `${base}/brief`, label: "Brief", exact: false, count: 0 },
+    { href: `${base}/knowledge`, label: "Knowledge", exact: false, count: 0 },
+    { href: `${base}/beliefs`, label: "Beliefs", exact: false, count: 0 },
+    { href: `${base}/products`, label: "Products", exact: false, count: 0 },
+    ...(shell.canSeeSuppliers ? [{ href: `${base}/suppliers`, label: "Suppliers", exact: false, count: 0 }] : []),
     ...(shell.chatEnabled ? [{ href: `${base}/chat`, label: "Chat", exact: true, count: 0 }] : []),
     { href: `${base}/approvals`, label: "Approvals", exact: false, count: shell.pendingCount },
     ...(shell.canSeeActivity ? [{ href: `${base}/activity`, label: "Activity", exact: false, count: 0 }] : []),
+    { href: `${base}/team`, label: "Team", exact: false, count: 0 },
   ];
 }
 
@@ -135,7 +140,9 @@ function MainNav({ shell }: { shell: Shell }) {
 
 function MobileNav({ shell }: { shell: Shell }) {
   return (
-    <nav className="flex gap-1 overflow-x-auto px-3 pt-2" aria-label="Main">
+    // Six tabs don't fit a phone: the row swipes sideways (a tab cut off at the edge shows there's more), and the
+    // active tab is scrolled into view. No scrollbar, and no fade mask: Chrome stopped drawing the row with one.
+    <nav className="no-scrollbar flex gap-1 overflow-x-auto px-3 pt-2" aria-label="Main">
       {navItems(shell).map((i) => (
         <NavLink
           key={i.href}
@@ -143,6 +150,7 @@ function MobileNav({ shell }: { shell: Shell }) {
           exact={i.exact}
           className="flex shrink-0 items-center gap-1.5 border-b-2 border-transparent px-2 pb-2 text-ink-2"
           activeClassName="border-ink! text-ink font-medium"
+          reveal
         >
           {i.label}
           <Count n={i.count} />

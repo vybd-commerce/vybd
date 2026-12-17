@@ -1,5 +1,7 @@
 // M0 system-main. Other modules import from "@/lib/core" only (rule 1).
 export { appUrl, chatEnabled } from "./url";
+export { sendMail, type Mail } from "./mail";
+export { putFile, getFile, deleteFile, storageKey } from "./storage";
 export { NotFoundError, ForbiddenError, InvalidStateError } from "./errors";
 export { errorResponse } from "./http";
 export { rateLimit, clientIp, trustedClientIp, tooManyRequests, type RateLimitResult } from "./rate-limit";

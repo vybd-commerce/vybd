@@ -35,10 +35,35 @@ function valueFor(input: Record<string, unknown>, key: string): unknown {
   return undefined;
 }
 
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+/** "the 3 oz variant", from its options, else its SKU, else its place in the list. */
+function variantName(v: unknown, n: number) {
+  const o = (v ?? {}) as { options?: unknown; sku?: unknown };
+  const opts = Array.isArray(o.options) ? o.options.filter((x) => typeof x === "string" && x.trim()).join(" / ") : "";
+  if (opts) return `the ${opts} variant`;
+  if (typeof o.sku === "string" && o.sku.trim()) return `variant ${o.sku.trim()}`;
+  return `variant ${n + 1}`;
+}
+
+const SUPPLIER_TOOLS = new Set(["create_supplier", "update_supplier"]);
+
 /** Returns why the action breaks the rule, or null if it doesn't. */
 export function violates(rule: RuleCheck, action: ProposedAction): string | null {
   switch (rule.type) {
     case "price_floor": {
+      // Product records price each variant; every variant sent must respect the floor.
+      const variants = action.input.variants;
+      if (Array.isArray(variants)) {
+        for (const [n, v] of variants.entries()) {
+          const raw = (v as Record<string, unknown> | null)?.price;
+          if (raw === undefined) continue;
+          const cents = parseMoneyCents(raw);
+          const name = variantName(v, n);
+          if (cents === null) return `The price of ${name}, "${String(raw)}", isn't a readable amount, so the price floor can't be checked`;
+          if (cents < rule.minCents) return `${cap(name)} is priced ${(cents / 100).toFixed(2)}, under the floor of ${(rule.minCents / 100).toFixed(2)}`;
+        }
+      }
       const raw = valueFor(action.input, "price");
       if (raw === undefined) return null;
       const cents = parseMoneyCents(raw);
@@ -47,7 +72,9 @@ export function violates(rule: RuleCheck, action: ProposedAction): string | null
       return cents < rule.minCents ? `Price ${(cents / 100).toFixed(2)} is under the floor of ${(rule.minCents / 100).toFixed(2)}` : null;
     }
     case "banned_supplier": {
-      const raw = valueFor(action.input, "supplier");
+      // The supplier tools name the supplier itself; elsewhere it's a "supplier" field. Links from a product to a
+      // supplier are by id, so the product store checks those against the same rules.
+      const raw = SUPPLIER_TOOLS.has(action.tool) ? action.input.name : valueFor(action.input, "supplier");
       if (typeof raw !== "string") return null;
       const name = raw.trim().toLowerCase();
       const hit = rule.names.find((n) => n.trim().toLowerCase() === name);

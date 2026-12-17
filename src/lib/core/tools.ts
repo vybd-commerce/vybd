@@ -12,8 +12,9 @@ export function appTool<I extends z.ZodType, O extends z.ZodType>(spec: ToolSpec
 }
 
 /** Tools available to a caller: MCP callers see only what their scopes unlock; MCP with no scopes sees nothing. */
-export function visibleTo(tool: AppTool, filter: { surface: Surface; scopes?: readonly string[] }) {
+export function visibleTo(tool: AppTool, filter: { surface: Surface; scopes?: readonly string[]; forAgent?: boolean }) {
   if (tool.surfaces && !tool.surfaces.includes(filter.surface)) return false;
+  if (tool.peopleOnly && (filter.forAgent || filter.surface === "mcp")) return false;
   if (filter.surface === "mcp") return Boolean(filter.scopes?.includes(tool.scope));
   return filter.scopes ? filter.scopes.includes(tool.scope) : true;
 }

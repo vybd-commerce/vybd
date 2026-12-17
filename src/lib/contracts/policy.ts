@@ -19,7 +19,8 @@ export const DEFAULT_MODES: Readonly<Record<ActionClass, Verdict>> = {
   connector_write: "ask",
 };
 
-export const APPROVAL_TTL_HOURS = 72;
+/** Requests stay open until the owner decides; after this long the owner gets one reminder email. */
+export const APPROVAL_REMIND_AFTER_HOURS = 72;
 
 export interface ProposedAction {
   tool: string;
@@ -71,9 +72,7 @@ export interface ApprovalItem {
   input: Record<string, unknown>;
   reasons: string[];
   requestedBy: string;
-  backupApproverId: string | null;
   createdAt: Date;
-  expiresAt: Date;
 }
 
 export type DecideResult =
@@ -82,8 +81,12 @@ export type DecideResult =
   | { decision: "approved"; outcome: ToolOutcome };
 
 export interface ApprovalService {
-  /** The inbox: owners and admins see every pending approval; others see their own requests and those they back up. */
+  /** The inbox: the owner sees every pending request; everyone else sees their own. Requests stay open until decided. */
   listPending(ctx: Ctx): Promise<ApprovalItem[]>;
   /** Safe to repeat: the same decision twice returns the first result and never runs the action twice. */
-  decide(approvalId: string, decision: ApprovalDecision, ctx: Ctx, note?: string): Promise<DecideResult>;
+  /**
+   * `only`: for a batch request, the positions (from 0) of the items approved; the rest are left out. All of them,
+   * or none given, approves the whole request.
+   */
+  decide(approvalId: string, decision: ApprovalDecision, ctx: Ctx, note?: string, opts?: { only?: number[] }): Promise<DecideResult>;
 }

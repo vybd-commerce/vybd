@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import type { Ctx, Surface, Visibility } from "./ctx";
+import type { Ctx, MemberRole, Surface, Visibility } from "./ctx";
 
 /**
  * Everything an agent can do is a tool (rule 3), declared once with defineTool() in the one tool table
@@ -48,6 +48,21 @@ export interface ToolSpec<I extends z.ZodType = z.ZodType, O extends z.ZodType =
   visibility: Visibility;
   /** True when the tool returns outside content (web pages, emails, gig evidence): the run becomes tainted. */
   readsExternal?: boolean;
+  /**
+   * A batch tool: input[key] is a list of independent items (several knowledge items, say). The owner may approve
+   * some of them and leave the rest out; the tool then runs with just those, in their original order.
+   */
+  batch?: { key: string };
+  /**
+   * Only a person acting for themselves may call it (a settings page); agents and AI apps never see it or run it.
+   * For settings an injected instruction must never reach, like the brand's approval rules.
+   */
+  peopleOnly?: boolean;
+  /**
+   * Only these roles may call it at all, even to ask: anyone else is turned away before a request reaches the owner
+   * (a member can't ask to invite people). Default: every role.
+   */
+  roles?: readonly MemberRole[];
   /** Surfaces that may offer it. Default: all. */
   surfaces?: readonly Surface[];
   handler: (input: z.infer<I>, env: ToolEnv<Db>) => Promise<z.infer<O>>;
@@ -75,5 +90,6 @@ export function estimateCredits<In>(tool: { estCredits: number | ((input: In) =>
 export interface ToolRegistry<Db = ToolDb> {
   get(name: string): ToolDef<z.ZodType, z.ZodType, Db> | undefined;
   /** Tools a caller may see: filtered by surface and, for MCP, by granted scopes. */
-  list(filter: { surface: Surface; scopes?: readonly string[] }): ToolDef<z.ZodType, z.ZodType, Db>[];
+  /** forAgent: the list an agent is offered (people-only tools left out). */
+  list(filter: { surface: Surface; scopes?: readonly string[]; forAgent?: boolean }): ToolDef<z.ZodType, z.ZodType, Db>[];
 }

@@ -48,9 +48,22 @@ async function fillBrand(tx: Tx, brandId: string, userId: string) {
       status: "pending_approval",
     })
     .returning();
-  await tx.insert(schema.approvals).values({ brandId, actionId: action.id, expiresAt: new Date(Date.now() + 72 * 3600_000) });
+  await tx.insert(schema.approvals).values({ brandId, actionId: action.id });
   await tx.insert(schema.policies).values({ brandId, actionClass: "draft", mode: "ask", version: 1, createdBy: userId });
-  await tx.insert(schema.beliefs).values({ brandId, kind: "rule", text: "secret floor", check: { type: "price_floor", minCents: 3000 } });
+  const [belief] = await tx.insert(schema.beliefs).values({ brandId, kind: "rule", text: "secret floor", check: { type: "price_floor", minCents: 3000 } }).returning();
+  await tx.insert(schema.beliefVersions).values({ brandId, beliefId: belief.id, version: 1, kind: "rule", text: "secret floor", active: true });
+  const [item] = await tx.insert(schema.knowledgeItems).values({ brandId, title: "secret item", createdBy: userId }).returning();
+  await tx.insert(schema.knowledgeVersions).values({ brandId, itemId: item.id, version: 1, title: "secret item", text: "secret text", authorId: userId });
+  await tx.insert(schema.knowledgeChunks).values({ brandId, itemId: item.id, version: 1, ordinal: 0, title: "secret item", text: "secret text" });
+  await tx.insert(schema.knowledgeFiles).values({ brandId, itemId: item.id, name: "secret.pdf", mime: "application/pdf", size: 1, sha256: "x", storageKey: "k", textChars: 1 });
+  const [product] = await tx.insert(schema.products).values({ brandId, title: "secret product", handle: "secret-product", createdBy: userId }).returning();
+  const [variant] = await tx
+    .insert(schema.productVariants)
+    .values({ brandId, productId: product.id, position: 1, title: "Default", sku: "SECRET-1", price: "99.00" })
+    .returning();
+  const [supplier] = await tx.insert(schema.suppliers).values({ brandId, name: "secret supplier", createdBy: userId }).returning();
+  await tx.insert(schema.variantSuppliers).values({ brandId, variantId: variant.id, supplierId: supplier.id, position: 1 });
+  await tx.insert(schema.productVersions).values({ brandId, productId: product.id, version: 1, snapshot: {}, authorId: userId });
   await tx.insert(schema.invites).values({ tokenHash: randomUUID(), brandId, createdBy: userId, expiresAt: new Date(Date.now() + 86400_000) });
   const [usage] = await tx.insert(schema.usageEvents).values({ brandId, runId: run.id, kind: "model", model: "claude", costUsd: "0.01" }).returning();
   await tx.insert(schema.creditLedger).values({ brandId, delta: "-1", reason: "usage", usageEventId: usage.id });

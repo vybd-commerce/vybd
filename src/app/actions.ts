@@ -16,6 +16,8 @@ export async function signInWithGitHub(formData: FormData) {
   await signIn("github", { redirectTo: sanitizeNext(formData.get("next")) });
 }
 
-export async function signOutAction() {
-  await signOut({ redirectTo: "/login" });
+/** Signs out, then to sign-in; with a `next` (an invite link, say), sign-in returns there. */
+export async function signOutAction(formData?: FormData) {
+  const next = formData?.get("next");
+  await signOut({ redirectTo: next ? `/login?next=${encodeURIComponent(sanitizeNext(next))}` : "/login" });
 }

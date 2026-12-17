@@ -3,10 +3,16 @@ import { and, desc, eq, inArray, sql as dsql } from "drizzle-orm";
 import { schema } from "@/db";
 import type { ApprovalItem, Ctx, MemberRole, Visibility } from "@/lib/contracts";
 import { appUrl, chatEnabled, personCtx, withBrand, withUser } from "@/lib/core";
-import { BRIEF_FIELDS, BRIEF_LABELS, briefFieldsSchema, getBrief, isFilled, REQUIRED_FOR_USABLE, type BriefFieldKey } from "@/lib/knowledge";
+import { BRIEF_FIELDS, BRIEF_LABELS, briefFieldsSchema, getBrief, isFilled, listItems, REQUIRED_FOR_USABLE, staleCount, type BriefFieldKey } from "@/lib/knowledge";
 import { roleCan } from "@/lib/identity";
-import { violates, type RuleCheck } from "@/lib/policy";
+import { pricedUnder, RULE_CHECK, violates, type RuleCheck } from "@/lib/policy";
 import { approvals } from "@/lib/system";
+import { knowledgeCardOf } from "./knowledge";
+import { productCardOf } from "./products";
+import { supplierCardOf } from "./suppliers";
+import { beliefCardOf } from "./beliefs";
+import { settingCardOf } from "./settings";
+import { teamCardOf } from "./team";
 
 /**
  * M7 web surface (P0-16): what the workspace pages read. Every query runs under the brand's RLS scope, as the
@@ -73,6 +79,7 @@ export async function shellView(ctx: Ctx) {
     pendingCount: pending.length,
     chats: inBrand.chats.map((c) => ({ id: c.id, title: (c.title ?? "New chat").slice(0, 60), createdAt: c.createdAt })),
     canSeeActivity: roleCan(ctx.role, "view_audit"),
+    canSeeSuppliers: roleCan(ctx.role, "view_restricted"),
     chatEnabled: chatEnabled(),
   };
 }
@@ -147,17 +154,16 @@ export async function chatView(ctx: Ctx, conversationId: string | null) {
 
 /**
  * Gives each "Waiting for approval" note the outcome of the requests it announced: the run's approvals created
- * after its previous note and no later than this one. A pending request past its expiry counts as expired.
+ * after its previous note and no later than this one. Requests stay open until decided; old ones may say expired.
  */
 async function markApprovals(tx: Tx, messages: ChatMessage[]) {
   const notes = messages.filter((m) => m.role === "system" && m.runId && m.content.startsWith(WAITING_NOTE));
   if (!notes.length) return;
   const rows = await tx
-    .select({ runId: schema.actions.runId, decision: schema.approvals.decision, expiresAt: schema.approvals.expiresAt, createdAt: schema.approvals.createdAt })
+    .select({ runId: schema.actions.runId, decision: schema.approvals.decision, createdAt: schema.approvals.createdAt })
     .from(schema.approvals)
     .innerJoin(schema.actions, eq(schema.actions.id, schema.approvals.actionId))
     .where(inArray(schema.actions.runId, [...new Set(notes.map((n) => n.runId!))]));
-  const now = Date.now();
   const previous = new Map<string, number>();
   for (const note of notes) {
     const from = previous.get(note.runId!) ?? -Infinity;
@@ -166,7 +172,7 @@ async function markApprovals(tx: Tx, messages: ChatMessage[]) {
     const outcomes = new Set(
       rows
         .filter((r) => r.runId === note.runId && r.createdAt.getTime() > from && r.createdAt.getTime() <= to)
-        .map((r) => (r.decision === "pending" && r.expiresAt.getTime() <= now ? "expired" : r.decision)),
+        .map((r) => r.decision),
     );
     note.approval = outcomes.size === 0 ? "pending" : outcomes.size === 1 ? ([...outcomes][0] as ApprovalOutcome) : outcomes.has("pending") ? "pending" : "mixed";
   }
@@ -177,7 +183,7 @@ export const STALE_AFTER_DAYS = 90;
 
 const SOURCE_NAMES: Record<string, string> = { user_edit: "edited by hand", chat: "from a chat", mcp: "from a connected AI app", agent: "from the brand agent", job: "from a job" };
 
-export type QualityCheck = { ok: boolean; label: string; detail?: string };
+export type QualityCheck = { ok: boolean; label: string; detail?: string; href?: string };
 
 /**
  * The brand's home: what the brain holds, how complete and current it is, what's waiting, and how to reach it
@@ -195,6 +201,8 @@ export async function brainView(ctx: Ctx, now = new Date()) {
       .where(and(eq(schema.beliefs.brandId, ctx.brandId), eq(schema.beliefs.active, true)))
       .orderBy(schema.beliefs.createdAt);
     const author = brief?.authorId ? (await names(tx, [brief.authorId])).get(brief.authorId) : null;
+    const knowledge = await listItems(tx, ctx, { limit: 5 });
+    const staleItems = await staleCount(tx, ctx, now);
 
     const filled = BRIEF_FIELDS.filter((k) => isFilled(fields[k]));
     const missingRequired = REQUIRED_FOR_USABLE.filter((k) => !isFilled(fields[k]));
@@ -216,7 +224,30 @@ export async function brainView(ctx: Ctx, now = new Date()) {
         if (why) checks.push({ ok: false, label: "The brief breaks a brand rule", detail: `${why}. Rule: ${b.text}.` });
       }
     }
+    // Product records should keep to the price floor too: an edit to one that doesn't is blocked until it's fixed.
+    for (const b of beliefs) {
+      const floor = b.kind === "rule" ? RULE_CHECK.safeParse(b.check) : null;
+      if (!floor?.success || floor.data.type !== "price_floor") continue;
+      const under = await pricedUnder(tx, ctx.brandId, floor.data.minCents);
+      if (under.length) {
+        const first = under[0];
+        checks.push({
+          ok: false,
+          label: `${under.length === 50 ? "50+" : under.length} product variant${under.length === 1 ? " breaks" : "s break"} a brand rule`,
+          detail: `${first.product}${first.variant === "Default" ? "" : ` (${first.variant})`} is priced ${first.price}. Rule: ${b.text}. Edits to it are blocked until the price is fixed.`,
+          href: `/brands/${ctx.brandId}/products/${first.productId}`,
+        });
+      }
+    }
     if (openQuestions) checks.push({ ok: false, label: `${openQuestions} open question${openQuestions === 1 ? "" : "s"}`, detail: "Listed in the brief." });
+    if (staleItems) {
+      checks.push({
+        ok: false,
+        label: `${staleItems} knowledge item${staleItems === 1 ? " may be" : "s may be"} out of date`,
+        detail: "Confirm, update or replace them; answers that use them say they may be out of date.",
+        href: `/brands/${ctx.brandId}/knowledge?show=stale`,
+      });
+    }
 
     return {
       brand: { name: brand?.name ?? "", stage: brand?.stage ?? "" },
@@ -234,6 +265,7 @@ export async function brainView(ctx: Ctx, now = new Date()) {
         rules: beliefs.filter((b) => b.kind === "rule").map((b) => b.text),
       },
       checks,
+      knowledge: { total: knowledge.total, recent: knowledge.items.map((i) => ({ id: i.id, title: i.title, updatedAt: i.updatedAt })) },
       pendingCount: pending.length,
       /** Null for members: the activity log is for owners and admins. */
       recent,
@@ -252,7 +284,7 @@ export async function briefEditView(ctx: Ctx) {
     return {
       version: brief?.version ?? 0,
       updatedAt: brief?.createdAt ?? null,
-      /** Owners and admins save directly; members' edits go to them for approval (policy/decide.ts). */
+      /** The owner saves directly; everyone else's edits go to them for approval (policy/decide.ts). */
       appliesDirectly: roleCan(ctx.role, "approve_action"),
       fields: BRIEF_FIELDS.map((k) => {
         const v = fields[k];
@@ -305,6 +337,18 @@ export async function approvalsView(ctx: Ctx) {
           .where(inArray(schema.actions.id, items.map((i) => i.actionId)))
       : [];
     const meta = new Map(surfaces.map((s) => [s.id, s]));
+    const cards = new Map<string, Awaited<ReturnType<typeof knowledgeCardOf>>>();
+    const productCards = new Map<string, Awaited<ReturnType<typeof productCardOf>>>();
+    const supplierCards = new Map<string, Awaited<ReturnType<typeof supplierCardOf>>>();
+    const beliefCards = new Map<string, Awaited<ReturnType<typeof beliefCardOf>>>();
+    const settingCards = new Map<string, Awaited<ReturnType<typeof settingCardOf>>>();
+    for (const i of items) {
+      cards.set(i.approvalId, await knowledgeCardOf(tx, ctx, i));
+      productCards.set(i.approvalId, await productCardOf(tx, ctx, i));
+      supplierCards.set(i.approvalId, await supplierCardOf(tx, ctx, i));
+      beliefCards.set(i.approvalId, await beliefCardOf(tx, ctx, i));
+      settingCards.set(i.approvalId, (await settingCardOf(tx, ctx, i)) ?? (await teamCardOf(tx, ctx, i)));
+    }
     return {
       canDecide: roleCan(ctx.role, "approve_action"),
       briefVersion: brief?.version ?? 0,
@@ -315,7 +359,12 @@ export async function approvalsView(ctx: Ctx) {
         /** person: they edited it themselves; agent: their brand agent or a connected AI app asked. */
         byPerson: meta.get(i.actionId)?.actorKind === "person",
         tainted: meta.get(i.actionId)?.tainted ?? false,
-        changes: changesOf(i.input, current),
+        changes: i.tool === "update_brief" ? changesOf(i.input, current) : null,
+        knowledge: cards.get(i.approvalId) ?? null,
+        product: productCards.get(i.approvalId) ?? null,
+        supplier: supplierCards.get(i.approvalId) ?? null,
+        belief: beliefCards.get(i.approvalId) ?? null,
+        setting: settingCards.get(i.approvalId) ?? null,
       })),
     };
   });

@@ -6,7 +6,7 @@ import { createBillingService } from "@/lib/billing";
 import { createFakeConnectors, type FakeConnectors } from "@/lib/connectors";
 import { personCtx, withBrand } from "@/lib/core";
 import { createBrand } from "@/lib/identity";
-import { createFakeKnowledge, type FakeKnowledge } from "@/lib/knowledge";
+import { createFakeKnowledge, createItem, type FakeKnowledge } from "@/lib/knowledge";
 import { createFakeOnboarding } from "@/lib/onboarding";
 import { createFakeJobs, type FakeJobs } from "@/lib/tools";
 import { createFakeWorkBridge, type FakeWorkBridge } from "@/lib/work-bridge";
@@ -31,8 +31,9 @@ export interface Rootwell {
 }
 
 /**
- * Writes Rootwell to the database: three users, the brand with its agent, the team (the ops lead backs up
- * approvals), brief version 2, beliefs with two hard rules, and each seat's monthly credits.
+ * Writes Rootwell to the database: three users, the brand with its agent, the team, brief version 2, beliefs
+ * with two hard rules, the team's shared knowledge items (private notes are M4 memory: fakes only), and each
+ * seat's monthly credits.
  * `emailTag` keeps emails unique when tests seed more than once (maya+<tag>@rootwell.test).
  */
 export async function seedRootwell(opts: { emailTag?: string } = {}): Promise<Rootwell> {
@@ -54,14 +55,25 @@ export async function seedRootwell(opts: { emailTag?: string } = {}): Promise<Ro
     await tx.update(schema.brands).set({ stage: "sell" }).where(eq(schema.brands.id, brandId));
     await tx
       .update(schema.members)
-      .set({ jobTitle: ROOTWELL_TEAM.owner.jobTitle, backupApproverId: userIds.ops })
+      .set({ jobTitle: ROOTWELL_TEAM.owner.jobTitle })
       .where(eq(schema.members.userId, userIds.owner));
     await tx.insert(schema.members).values([
-      { brandId, userId: userIds.marketer, role: ROOTWELL_TEAM.marketer.role, jobTitle: ROOTWELL_TEAM.marketer.jobTitle, backupApproverId: userIds.ops },
+      { brandId, userId: userIds.marketer, role: ROOTWELL_TEAM.marketer.role, jobTitle: ROOTWELL_TEAM.marketer.jobTitle },
       { brandId, userId: userIds.ops, role: ROOTWELL_TEAM.ops.role, jobTitle: ROOTWELL_TEAM.ops.jobTitle },
     ]);
     await tx.insert(schema.briefVersions).values({ brandId, version: 2, fields: ROOTWELL_BRIEF, source: "user_edit", authorId: userIds.owner });
     await tx.insert(schema.beliefs).values(ROOTWELL_BELIEFS.map((b) => ({ brandId, createdBy: userIds.owner, ...b })));
+    for (const k of rootwellKnowledge(userIds.owner, userIds.marketer)) {
+      if (k.visibility === "private") continue;
+      await createItem(tx, { brandId, principalId: userIds.owner }, {
+        title: k.title,
+        text: k.text,
+        kind: k.source === "note" ? "note" : "document",
+        trust: k.trust,
+        visibility: k.visibility,
+        origin: k.origin ?? null,
+      });
+    }
   });
 
   const ctx = Object.fromEntries(keys.map((k) => [k, personCtx({ brandId, userId: userIds[k], role: ROOTWELL_TEAM[k].role, surface: "web" })])) as Record<TeamKey, Ctx>;

@@ -23,7 +23,7 @@ export default async function BriefPage({ params }: PageProps<"/brands/[brandId]
         </div>
         <p className="mt-2 max-w-[560px] text-ink-2">
           The facts everything else builds on. Every save is a new version, and Activity records who changed what.
-          {!view.appliesDirectly && " As a member, your changes go to an owner for approval."}
+          {!view.appliesDirectly && " Only the owner saves directly, so your changes go to them for approval."}
         </p>
         <BriefEditor brandId={brandId} version={view.version} fields={view.fields} appliesDirectly={view.appliesDirectly} />
       </div>

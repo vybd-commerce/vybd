@@ -54,7 +54,7 @@ describe("the tool table", () => {
     expect(registry.list({ surface: "web" }).map((t) => t.name)).toEqual(
       expect.arrayContaining(["get_brand_context", "get_brief", "propose_brief_edit", "update_brief"]),
     );
-    expect(registry.list({ surface: "mcp", scopes: ["brand:read"] }).map((t) => t.name).sort()).toEqual([
+    expect(registry.list({ surface: "mcp", scopes: ["brand:read"] }).map((t) => t.name).filter((n) => /brief|brand_context/.test(n)).sort()).toEqual([
       "get_brand_context",
       "get_brief",
       "propose_brief_edit",
@@ -125,12 +125,12 @@ describe("updating", () => {
     expect(row.actionId).toBe(actionId);
   });
 
-  it("over MCP it always asks, even when the brand lets brief edits run automatically, and records the source as mcp", async () => {
+  it("the owner's agent and AI apps always ask, even when the brand sets brief edits to auto, and MCP edits record the source", async () => {
     await withBrand({ brandId, userId: ownerId }, (tx) =>
       tx.insert(schema.policies).values({ brandId, actionClass: "write_knowledge", mode: "auto", version: 1 }),
     );
-    const fromWeb = await run("update_brief", { fields: { goals: "First 100 orders by March" } }, agent);
-    expect(fromWeb.status).toBe("done");
+    const fromAgent = await run("update_brief", { fields: { goals: "First 100 orders by March" } }, agent);
+    expect(fromAgent.status).toBe("pending_approval");
 
     expect(await run("update_brief", { fields: { goals: "x" } }, mcpRead)).toMatchObject({ status: "denied", reason: "scope" });
     const fromMcp = await run("update_brief", { fields: { price: "$42" } }, mcpWrite);

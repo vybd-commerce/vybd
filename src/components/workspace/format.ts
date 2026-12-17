@@ -8,9 +8,50 @@ const TOOL_NOUNS: Record<string, string> = {
   update_brief: "a brief edit",
   fetch_url: "a web page",
   list_brands: "the brand list",
+  search_knowledge: "a knowledge search",
+  get_knowledge_item: "a knowledge item",
+  list_knowledge: "the knowledge list",
+  add_knowledge: "a knowledge addition",
+  update_knowledge_item: "a knowledge edit",
+  delete_knowledge_item: "a knowledge deletion",
+  find_products: "a product lookup",
+  get_product: "a product",
+  create_product: "a new product",
+  update_product: "a product edit",
+  delete_product: "a product deletion",
+  set_approval_setting: "an approval setting change",
+  list_beliefs: "the brand's beliefs",
+  get_belief: "a belief",
+  add_belief: "a new belief",
+  update_belief: "a belief change",
+  find_suppliers: "a supplier lookup",
+  get_supplier: "a supplier",
+  create_supplier: "a new supplier",
+  update_supplier: "a supplier edit",
+  delete_supplier: "a supplier deletion",
+  invite_member: "an invite",
+  revoke_invite: "an invite cancellation",
+  change_member_role: "a role change",
+  remove_member: "a team removal",
 };
 const TOOL_TITLES: Record<string, string> = {
   update_brief: "Edit the brand brief",
+  add_knowledge: "Add to the brand's knowledge",
+  update_knowledge_item: "Edit a knowledge item",
+  delete_knowledge_item: "Delete a knowledge item",
+  create_product: "Add a product",
+  update_product: "Edit a product",
+  delete_product: "Delete a product",
+  set_approval_setting: "Change an approval setting",
+  add_belief: "Add a belief",
+  update_belief: "Change a belief",
+  create_supplier: "Add a supplier",
+  update_supplier: "Edit a supplier",
+  delete_supplier: "Delete a supplier",
+  invite_member: "Invite someone to the team",
+  revoke_invite: "Cancel an invite",
+  change_member_role: "Change someone's role",
+  remove_member: "Remove someone from the team",
 };
 
 export const toolNoun = (tool: string | null) => (tool ? (TOOL_NOUNS[tool] ?? tool.replace(/_/g, " ")) : "an action");
@@ -25,6 +66,8 @@ export function describe(a: ActivityItem): string {
   switch (a.event) {
     case "identity.brand.created":
       return "created the brand";
+    case "identity.member.joined":
+      return `joined the team as ${r.role === "admin" ? "an admin" : "a member"}`;
     case "core.tool.called":
       return `read ${what}`;
     case "core.action.proposed":
@@ -36,11 +79,14 @@ export function describe(a: ActivityItem): string {
     case "core.action.failed":
       return `tried to make ${what}, but it failed`;
     case "policy.approval.approved":
-      return `approved ${what}`;
+      // Part of a batch: say how much, so "approved" never reads as all of it.
+      return Array.isArray(r.approvedItems) ? `approved ${r.approvedItems.length} of ${r.of} items in ${what}, leaving out the rest` : `approved ${what}`;
     case "policy.approval.rejected":
-      return `rejected ${what}`;
+      return r.reason === "left_team" ? `closed the request for ${what}, as the person who asked left the team` : `rejected ${what}`;
     case "policy.approval.expired":
       return `let the request for ${what} expire`;
+    case "policy.approval.reminded":
+      return `reminded the owner about the request for ${what}`;
     case "runtime.run.started":
       return "started working on a message";
     case "runtime.run.done":
@@ -78,13 +124,6 @@ export function timeAgo(d: Date, now = new Date()): string {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
-export function timeLeft(until: Date, now = new Date()): string {
-  const h = Math.round((until.getTime() - now.getTime()) / 3_600_000);
-  if (h >= 48) return `${Math.round(h / 24)} days`;
-  if (h >= 1) return `${h} hours`;
-  return "less than an hour";
-}
-
 export const clock = (d: Date) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 export function dayLabel(d: Date, now = new Date()): string {
@@ -93,3 +132,6 @@ export function dayLabel(d: Date, now = new Date()): string {
   if (day(d) === day(new Date(now.getTime() - 86_400_000))) return "Yesterday";
   return d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 }
+
+/** The id of an approval's decide form, so a batch card's item checkboxes (rendered on the server) can belong to it. */
+export const formIdOf = (approvalId: string) => `decide-${approvalId}`;

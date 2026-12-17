@@ -7,7 +7,6 @@ export interface Member {
   userId: string;
   role: MemberRole;
   jobTitle?: string | null;
-  backupApproverId?: string | null;
 }
 
 export const PERMISSIONS = [

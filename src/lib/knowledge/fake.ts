@@ -26,7 +26,7 @@ export interface KnowledgeItem {
 }
 
 /** An item as the seed or a test writes it; the brand and id are filled in. */
-export type KnowledgeSeed = Omit<KnowledgeItem, "id" | "brandId" | "version" | "ownerId"> & { ownerId?: string | null };
+export type KnowledgeSeed = Omit<KnowledgeItem, "id" | "brandId" | "version" | "ownerId"> & { ownerId?: string | null; origin?: string };
 
 export interface FakeKnowledge extends KnowledgeService {
   /** Loads items into a brand, as the seed does. */

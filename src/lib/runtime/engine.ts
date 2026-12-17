@@ -77,7 +77,7 @@ export function createEngine(deps: Deps) {
     const [agent] = await tx.select().from(schema.agents).where(eq(schema.agents.id, run.agentId));
     const enabled = new Set(agent?.enabledTools ?? []);
     const tools = deps.registry
-      .list({ surface: run.surface })
+      .list({ surface: run.surface, forAgent: true })
       .filter((t) => !enabled.size || enabled.has(t.name)) as AppTool[];
 
     const history = run.conversationId

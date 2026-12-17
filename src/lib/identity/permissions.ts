@@ -1,10 +1,13 @@
 import type { Ctx, MemberRole, Permission, Visible } from "@/lib/contracts";
 
-/** Which roles hold each permission. Members can do the work; owners and admins approve and configure. */
+/**
+ * Which roles hold each permission. Only the owner changes the brand brain live and decides requests
+ * (decided 2026-12-17); admins help run the team; members do the work.
+ */
 const GRANTS: Record<Permission, readonly MemberRole[]> = {
-  approve_action: ["owner", "admin"],
-  edit_policy: ["owner", "admin"],
-  edit_beliefs: ["owner", "admin"],
+  approve_action: ["owner"],
+  edit_policy: ["owner"],
+  edit_beliefs: ["owner"],
   manage_members: ["owner", "admin"],
   buy_job: ["owner"],
   view_audit: ["owner", "admin"],

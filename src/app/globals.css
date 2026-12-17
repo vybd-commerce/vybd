@@ -72,6 +72,14 @@ body {
 }
 
 /* In the base layer so utilities (e.g. focus-visible:outline-none) can override it. */
+/* A row that scrolls sideways without showing a scrollbar (the phone tab bar). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @layer base {
   a:hover {
     color: var(--accent-text);

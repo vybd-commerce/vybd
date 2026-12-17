@@ -45,15 +45,22 @@ export type BrandPolicy = {
 
 export const EMPTY_POLICY: BrandPolicy = { overrides: {}, rules: [], instantCreditsToday: 0 };
 
-/** Classes whose floor is ask: a brand can't set them to auto. Spending money always needs a person. */
-const ALWAYS_ASK: readonly ActionClass[] = ["paid_job"];
+/**
+ * Classes whose floor is ask: a brand can't set them to auto. Spending money always needs a person, and only
+ * the owner changes the brand brain, so every other change to it (the owner's own agent included) is a request.
+ */
+const ALWAYS_ASK: readonly ActionClass[] = ["paid_job", "write_knowledge"];
+const FLOOR_REASONS: Partial<Record<ActionClass, string>> = {
+  paid_job: "Paid jobs always need approval",
+  write_knowledge: "Only the owner changes the brand directly (its brief, knowledge, beliefs, products, settings and team); everyone else's changes are sent to them to approve",
+};
 
 const raise = (v: Verdict): Verdict => (v === "auto" ? "ask" : v);
 
 /**
  * The policy decision, as a pure function. Order matters:
  *   1. hard rules (block, always win) and the delegation depth limit
- *   2. a person editing the brand's knowledge themselves on the web: owners and admins apply it, members ask
+ *   2. the owner editing the brand's knowledge themselves on the web applies it; anyone else's edit asks
  *   3. the brand's mode for the class, or the default; class floors and limits
  *   4. escalations that can only raise auto to ask: writes from MCP, writes in a tainted run
  */
@@ -71,11 +78,12 @@ export function decide(action: ProposedAction, ctx: Ctx, policy: BrandPolicy): P
     return { verdict: "block", rule: "delegation_depth", reasons: [`Tasks can be handed on at most ${MAX_DELEGATION_DEPTH} times`] };
   }
 
-  // Direct edits: the brand's modes govern agents, not people. Hard rules above still apply to everyone.
+  // Direct edits: only the owner, by hand, on the web. Their own agent and AI apps still ask (see ALWAYS_ASK),
+  // because an agent may have read something untrustworthy. Hard rules above still apply to everyone.
   if (cls === "write_knowledge" && ctx.actor.kind === "person" && ctx.surface === "web") {
     return roleCan(ctx.role, "approve_action")
-      ? { verdict: "auto", reasons: ["You changed it yourself, and owners and admins can change the brand's knowledge directly"] }
-      : { verdict: "ask", reasons: ["Changes from members need an owner or admin to approve them"] };
+      ? { verdict: "auto", reasons: ["You changed it yourself, and the owner makes changes like this directly"] }
+      : { verdict: "ask", reasons: ["Only the owner makes changes like this directly, so this goes to them to approve"] };
   }
 
   const reasons: string[] = [];
@@ -87,7 +95,7 @@ export function decide(action: ProposedAction, ctx: Ctx, policy: BrandPolicy): P
 
   if (ALWAYS_ASK.includes(cls) && verdict === "auto") {
     verdict = "ask";
-    reasons.push("Paid jobs always need approval");
+    reasons.push(FLOOR_REASONS[cls]!);
   }
 
   if (cls === "instant_tool" && verdict === "auto") {
