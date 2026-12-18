@@ -1,0 +1,124 @@
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { refresh } from "next/cache";
+import type { ToolOutcome } from "@/lib/contracts";
+import { NotFoundError } from "@/lib/core";
+import { requirePrincipal } from "@/lib/session";
+import { memberCtx } from "@/lib/surfaces";
+import { runner } from "@/lib/system";
+
+/** The My memory and Tasks pages: each form becomes one runner.run(...), like every other change. */
+
+export type PersonalFormState = { error: string | null; notice: string | null; ok?: number };
+
+const str = (form: FormData, k: string) => String(form.get(k) ?? "").trim();
+
+async function ctxFor(form: FormData, page: string) {
+  const brandId = str(form, "brandId");
+  const { userId } = await requirePrincipal(`/brands/${brandId}/${page}`);
+  const ctx = await memberCtx(userId, brandId);
+  if (!ctx) throw new NotFoundError("Brand not found");
+  return ctx;
+}
+
+function result(out: ToolOutcome, done: (output: Record<string, unknown>) => string, waiting = "Sent to the owner to approve."): PersonalFormState {
+  switch (out.status) {
+    case "done":
+      refresh();
+      return { error: null, notice: done(out.output as Record<string, unknown>), ok: Date.now() };
+    case "pending_approval":
+      refresh();
+      return { error: null, notice: waiting, ok: Date.now() };
+    case "blocked":
+      return { error: `Not done. ${out.reasons.join(". ")}.`, notice: null };
+    case "failed":
+      return { error: out.error, notice: null };
+    case "denied":
+      return { error: out.message, notice: null };
+  }
+}
+
+export async function memoryAction(_: PersonalFormState, form: FormData): Promise<PersonalFormState> {
+  const ctx = await ctxFor(form, "memory");
+  const key = { idempotencyKey: str(form, "key") || randomUUID() };
+  const memoryId = str(form, "memoryId");
+  switch (str(form, "op")) {
+    case "save": {
+      const text = str(form, "text");
+      if (!text) return { error: "Write the note first.", notice: null };
+      return result(await runner.run("remember", { text, ...(str(form, "title") ? { title: str(form, "title") } : {}) }, ctx, key), () => "Saved. Only you can see it.");
+    }
+    case "edit": {
+      const text = str(form, "text");
+      if (!text) return { error: "A note can't be empty. To remove it, use Forget.", notice: null };
+      return result(await runner.run("update_memory", { memoryId, text, title: str(form, "title") || null }, ctx, key), () => "Saved.");
+    }
+    case "forget":
+      return result(await runner.run("forget", { memoryId }, ctx, key), () => "Forgotten.");
+    case "share": {
+      const title = str(form, "title");
+      const text = str(form, "text");
+      if (!title || !text) return { error: "Give it a title and some text.", notice: null };
+      const visibility = str(form, "visibility") === "restricted" ? "restricted" : "brand";
+      return result(
+        await runner.run("promote_memory", { memoryId, title, text, visibility }, ctx, key),
+        (o) => `Shared with the brand as “${o.title}”.`,
+        "Sent to the owner. Once they approve it, it's in the brand's knowledge; your note stays here either way.",
+      );
+    }
+    default:
+      return { error: "Unknown change.", notice: null };
+  }
+}
+
+export async function taskAction(_: PersonalFormState, form: FormData): Promise<PersonalFormState> {
+  const ctx = await ctxFor(form, "tasks");
+  const key = { idempotencyKey: str(form, "key") || randomUUID() };
+  const taskId = str(form, "taskId");
+  const dueOn = str(form, "dueOn");
+  switch (str(form, "op")) {
+    case "create": {
+      const title = str(form, "title");
+      if (!title) return { error: "Say what needs doing.", notice: null };
+      const assigneeId = str(form, "assigneeId") || ctx.principalId;
+      const task = { title, ...(str(form, "notes") ? { notes: str(form, "notes") } : {}), ...(dueOn ? { dueOn } : {}), ...(str(form, "parentId") ? { parentId: str(form, "parentId") } : {}) };
+      if (assigneeId === ctx.principalId) return result(await runner.run("add_task", task, ctx, key), () => "Added to your list.");
+      return result(await runner.run("assign_task", { ...task, assigneeId }, ctx, key), (o) => `Given to ${(o.assignee as { name: string }).name}.`, "Sent to the owner to approve before it goes on their list.");
+    }
+    case "status": {
+      const status = str(form, "status");
+      return result(await runner.run("update_task", { taskId, status }, ctx, key), (o) =>
+        !o.changed ? "Nothing changed." : status === "done" ? "Done." : status === "cancelled" ? "Cancelled." : "Reopened.",
+      );
+    }
+    case "edit": {
+      const title = str(form, "title");
+      if (!title) return { error: "A task needs a title.", notice: null };
+      const baseVersion = Number(str(form, "baseVersion")) || undefined;
+      return result(await runner.run("update_task", { taskId, title, notes: str(form, "notes"), dueOn: dueOn || null, baseVersion }, ctx, key), (o) => (o.changed ? "Saved." : "Nothing changed."));
+    }
+    default:
+      return { error: "Unknown change.", notice: null };
+  }
+}
+
+/** The Ideas page: shortlist, share with the team or make private, delete. Each only on the person's own brainstorms. */
+export async function ideasAction(_: PersonalFormState, form: FormData): Promise<PersonalFormState> {
+  const ctx = await ctxFor(form, "ideas");
+  const key = { idempotencyKey: str(form, "key") || randomUUID() };
+  const brainstormId = str(form, "brainstormId");
+  switch (str(form, "op")) {
+    case "shortlist":
+    case "unshortlist":
+      return result(await runner.run("shortlist_idea", { ideaIds: [str(form, "ideaId")], on: str(form, "op") === "shortlist" }, ctx, key), () => "");
+    case "share":
+      return result(await runner.run("share_brainstorm", { brainstormId, shared: true }, ctx, key), () => "Shared with the team.");
+    case "unshare":
+      return result(await runner.run("share_brainstorm", { brainstormId, shared: false }, ctx, key), () => "Private again.");
+    case "delete":
+      return result(await runner.run("delete_brainstorm", { brainstormId }, ctx, key), () => "Deleted.");
+    default:
+      return { error: "Unknown change.", notice: null };
+  }
+}

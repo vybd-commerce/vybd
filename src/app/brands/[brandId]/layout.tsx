@@ -108,18 +108,22 @@ function navItems(shell: Shell) {
     { href: `${base}/knowledge`, label: "Knowledge", exact: false, count: 0 },
     { href: `${base}/beliefs`, label: "Beliefs", exact: false, count: 0 },
     { href: `${base}/products`, label: "Products", exact: false, count: 0 },
+    { href: `${base}/competitors`, label: "Competitors", exact: false, count: shell.toReview, countLabel: "waiting for your second look" },
     ...(shell.canSeeSuppliers ? [{ href: `${base}/suppliers`, label: "Suppliers", exact: false, count: 0 }] : []),
     ...(shell.chatEnabled ? [{ href: `${base}/chat`, label: "Chat", exact: true, count: 0 }] : []),
     { href: `${base}/approvals`, label: "Approvals", exact: false, count: shell.pendingCount },
+    { href: `${base}/tasks`, label: "Tasks", exact: false, count: shell.openTasks, countLabel: "open" },
+    { href: `${base}/ideas`, label: "Ideas", exact: false, count: 0 },
+    { href: `${base}/memory`, label: "My memory", exact: false, count: 0 },
     ...(shell.canSeeActivity ? [{ href: `${base}/activity`, label: "Activity", exact: false, count: 0 }] : []),
     { href: `${base}/team`, label: "Team", exact: false, count: 0 },
   ];
 }
 
-function Count({ n }: { n: number }) {
+function Count({ n, label = "waiting" }: { n: number; label?: string }) {
   if (!n) return null;
   return (
-    <span className="ml-auto min-w-5 rounded-full bg-accent px-1.5 text-center text-[11px] font-semibold leading-5 text-accent-ink" aria-label={`${n} waiting`}>
+    <span className="ml-auto min-w-5 rounded-full bg-accent px-1.5 text-center text-[11px] font-semibold leading-5 text-accent-ink" aria-label={`${n} ${label}`}>
       {n}
     </span>
   );
@@ -131,7 +135,7 @@ function MainNav({ shell }: { shell: Shell }) {
       {navItems(shell).map((i) => (
         <NavLink key={i.href} href={i.href} exact={i.exact} className="press flex items-center gap-2 rounded-lg px-2 py-1.5 text-ink-2 hover:bg-selected hover:text-ink">
           {i.label}
-          <Count n={i.count} />
+          <Count n={i.count} label={"countLabel" in i ? i.countLabel : undefined} />
         </NavLink>
       ))}
     </nav>
@@ -153,7 +157,7 @@ function MobileNav({ shell }: { shell: Shell }) {
           reveal
         >
           {i.label}
-          <Count n={i.count} />
+          <Count n={i.count} label={"countLabel" in i ? i.countLabel : undefined} />
         </NavLink>
       ))}
     </nav>

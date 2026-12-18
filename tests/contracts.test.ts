@@ -88,10 +88,10 @@ describe("visibility", () => {
 });
 
 describe("policy defaults", () => {
-  it("cover every action class: reads, drafts, instant tools and delegation auto; every other write asks", () => {
+  it("cover every action class: reads, drafts, instant tools, delegation and personal changes auto; every other write asks", () => {
     expect(Object.keys(DEFAULT_MODES).sort()).toEqual([...ACTION_CLASSES].sort());
     for (const c of ACTION_CLASSES) {
-      const auto = [...READ_ONLY_CLASSES, "instant_tool", "delegate"].includes(c);
+      const auto = [...READ_ONLY_CLASSES, "instant_tool", "delegate", "personal"].includes(c);
       expect([c, DEFAULT_MODES[c]]).toEqual([c, auto ? "auto" : "ask"]);
     }
   });

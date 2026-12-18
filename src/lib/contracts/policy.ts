@@ -17,6 +17,7 @@ export const DEFAULT_MODES: Readonly<Record<ActionClass, Verdict>> = {
   paid_job: "ask",
   post_gig: "ask",
   connector_write: "ask",
+  personal: "auto",
 };
 
 /** Requests stay open until the owner decides; after this long the owner gets one reminder email. */

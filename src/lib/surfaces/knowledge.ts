@@ -121,8 +121,15 @@ const vis = (v: unknown) => VISIBILITY_LABELS[(v as ItemVisibility) ?? "brand"] 
 /** What a knowledge request would do, in words, for its approval card. Built from the structured input. */
 export async function knowledgeCardOf(tx: Tx, ctx: Ctx, i: Pick<ApprovalItem, "tool" | "input">): Promise<KnowledgeCard | null> {
   const input = i.input as Record<string, unknown>;
-  if (i.tool === "add_knowledge") {
-    const items = (Array.isArray(input.items) ? input.items : []) as Record<string, unknown>[];
+  if (i.tool === "add_knowledge" || i.tool === "promote_memory") {
+    // Sharing a private note is adding one item, shown exactly as it will read in the brand's knowledge.
+    const items = (
+      i.tool === "promote_memory"
+        ? [{ title: input.title, text: input.text, visibility: input.visibility, origin: "a private note" }]
+        : Array.isArray(input.items)
+          ? input.items
+          : []
+    ) as Record<string, unknown>[];
     const replaced = await titlesOf(tx, ctx, items.map((it) => it.replaces).filter((x): x is string => typeof x === "string"));
     return {
       kind: "add",

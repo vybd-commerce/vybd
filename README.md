@@ -5,7 +5,7 @@
 A brand gets:
 
 - **A brand brain:** one shared place for everything the brand knows (brief, beliefs, knowledge, files, products, suppliers), which every person and every AI works from.
-- **The team and their agents:** each person works in the web app, and their own AI (Claude, connected over MCP) acts for them with the same permissions they have, never more. Private memory and tasks come next.
+- **The team and their agents:** each person works in the web app, and their own AI (Claude, connected over MCP) acts for them with the same permissions they have, never more. Each person has a private memory and a task list, which their Claude can use too.
 - **Stages with tools:** *Shape* the brand (brief, voice, values, rules), then *Validate* it with a market snapshot, a competitor scan, ad and post drafts checked against the brand's voice, and a live landing page that takes a waitlist and refundable pre-order deposits.
 - **Jobs done by people:** work that Vybd operators deliver for the brand, any job they can do (finding suppliers is one example), ordered and tracked inside the app.
 - **One set of rules over all of it:** every change by a person or an AI is checked against the brand's hard rules, goes to the owner for approval when it should, and is logged. Nothing an AI reads can quietly change the brand.
@@ -20,8 +20,8 @@ Phase 1 is the pilot: a three-person team on a sample brand runs Shape and Valid
 | Brand brain: brief, beliefs, knowledge with uploads and search, products and variants, suppliers | **built** |
 | Team: roles, invites by email, role changes, removal | **built** |
 | Claude over MCP: reads the brain, proposes changes as requests to the owner | **built** |
-| Private memory per person, tasks and delegation (as MCP tools for each person's Claude) | next |
-| Validate: drafts checked against voice rules, landing page with waitlist and Stripe deposits, the stage path on the brand home | planned |
+| Private memory per person, tasks and handing work on (web pages and MCP tools for each person's Claude) | **built** |
+| Validate: drafts checked against voice rules, landing page with waitlist and Stripe deposits, the stage path on the brand home | next |
 | Validate: market snapshot and competitor scan (need paid model calls; until then a founder's own Claude runs them over MCP and saves the results) | planned |
 | Operator jobs: replace the stand-in job system with real ones | planned |
 | After the pilot: Shopify, Slack and Teams, Google Drive and Notion, gigs through vybd-work, seats and credits billing | later |
@@ -156,9 +156,13 @@ Sign in as Maya (owner) in one browser and Leo (member) in another (or a private
 | **Knowledge** | Everything else the brand knows: written notes and uploaded files (PDF, spreadsheet, text, up to 10 MB), searchable, each with its source and who may see it. |
 | **Beliefs** | Voice, values and **hard rules**. A rule can be enforced, for example a price floor or a banned supplier, and then nobody can break it. Every edit is a new version. |
 | **Products** | Shopify-shaped products with options and variants (price, cost, SKU, stock…). Costs are visible to owner and admins only. |
+| **Competitors** | What the brand knows about its rivals. Each fact came from someone's Claude, was checked against its source page by our server, and was approved by the owner. Facts past their shelf life (prices 30 days, others a year) are marked. Flagged claims (prices, single sources, clashes with the brain) wait here for a teammate's second look first: someone who isn't the proposer or the owner. The owner can name who reviews (Approvals → "What needs approval"); if those reviewers haven't looked within 72 hours, anyone can. What they strike can't be approved. With no such teammate, the owner checks them. |
+| **Ideas** | Brainstorms each person's Claude ran with them (names, products, angles, taglines), with Claude's scores against the brief and a shortlist. Ideas that break a hard rule are never saved. Private to the person (the owner included, enforced by row-level security) until they share one with the team here; only they can change or delete it. |
 | **Suppliers** | Who makes what, linked to product variants. Owner and admins only. |
 | **Approvals** | Requests waiting for the owner, each card showing exactly what would change. "What needs approval" holds the owner's settings. |
 | **Activity** | Who did what, live. Owner and admins only. |
+| **Tasks** | Your task list and the tasks you gave others. Only the two people on a task see it. You can hand on part of a task, at most 3 times down the line. Giving someone a task follows the owner's setting; from Claude it asks the owner first. |
+| **My memory** | Your private notes in the brand. Nobody else can read them, the owner included (enforced by row-level security). "Share with the brand" turns a note into a knowledge item, which the owner approves. |
 | **Team** | Who's in the brand. The owner invites by email, changes roles and removes people; admins invite and remove members. Invite links are printed in the dev terminal like sign-in links (`[mail] To …`). |
 
 Things worth trying:
@@ -170,7 +174,7 @@ Things worth trying:
 
 ## Connect Claude over MCP
 
-The MCP server is at `<APP_URL>/api/mcp` and uses OAuth: on first use, Claude opens a browser page where you sign in and choose what it may do. Over MCP, Claude can read the brief, beliefs, knowledge, products and suppliers, and propose changes to them. **Every change it makes goes to the owner's Approvals inbox.** The team and approval settings are never offered to AI apps.
+The MCP server is at `<APP_URL>/api/mcp` and uses OAuth: on first use, Claude opens a browser page where you sign in and choose what it may do. Over MCP, Claude can read the brief, beliefs, knowledge, products and suppliers, and propose changes to them. **Every change it makes to the brand goes to the owner's Approvals inbox.** The one exception is the person's own space: Claude can save to and read their private memory (`remember`, `recall`) and manage their own tasks (`add_task`, `update_task`) straight away, since nothing in the brand changes. Sharing a note (`promote_memory`) and giving a teammate a task (`assign_task`) still ask the owner. For research, Claude calls `start_research` for the method, saves claims privately (`save_research`), has our server check each quote is on its page (`check_research`), then sends what passed to the owner (`propose_to_brain`), who approves claim by claim. For brainstorms, Claude calls `start_brainstorm` (the brand, its rules and a method), saves the ideas the person keeps with `save_ideas` (our server drops any that break a hard rule and skips repeats) and stars favourites with `shortlist_idea`; sharing a brainstorm with the team is only on the web. The team and approval settings are never offered to AI apps.
 
 - **Claude Code (local, no tunnel needed):**
   ```bash
@@ -215,6 +219,7 @@ pnpm worker       # in a second terminal, next to `pnpm dev`
 The app works without it. The worker runs every minute and:
 - emails the owner when a request has waited 72 hours (printed in the terminal in development);
 - deletes uploaded files that never became knowledge (rejected or failed), after an hour;
+- deletes private research claims never sent to the owner (60 days) or not accepted (30 days), and brainstorm ideas nobody starred or shared (60 days);
 - runs and resumes chat-agent runs (only if the chat is switched on, which it isn't by default).
 
 It starts without an Anthropic key; only the chat would call the model.
@@ -236,6 +241,9 @@ src/lib/<module>/         the system, one folder per module; import it as @/lib/
   identity/               users, brands, team and invites, roles and permissions, OAuth
   knowledge/              brief, knowledge items, uploads and search
   products/               products, variants, suppliers
+  personal/               each person's private memory and tasks (M4)
+  research/               research claims, server checks, competitors, the second look (M4)
+  brainstorm/             brainstorms and ideas, checked against the hard rules (M4)
   policy/                 hard rules, beliefs, approval settings, the approvals inbox
   tools/                  every tool (web and MCP): one file per area
   surfaces/               what pages and the MCP server read ("views") and the approval cards
@@ -257,7 +265,7 @@ spikes/                   throwaway experiments; not part of the app
 2. **Every change goes through the runner.** Pages and API routes never write brand data directly. They call `runner.run(tool, input, ctx)` and handle its outcome (`done`, `pending_approval`, `blocked`, `failed`, `denied`).
 3. **Reads go through `withBrand()`** (or a `surfaces/` view that uses it). Without it, row-level security returns nothing. That's intended.
 4. **Import modules through their index**: `@/lib/policy`, never `@/lib/policy/rules`. ESLint enforces this in `src/`. Tests and scripts may reach inside.
-5. **Every new table with brand data needs row-level security** (see [Add a database table](#add-a-database-table-or-column)). The tenant test will fail otherwise.
+5. **Every new table with brand data needs row-level security** (see [Add a database table](#add-a-database-table-or-column)). The tenant test will fail otherwise. `memories` and `tasks` also have per-person policies (migration 0021): even the owner can't read someone else's memory or tasks, so code that needs them must run as that person.
 6. **Don't call paid APIs.** No real model calls, no `pnpm eval:fast`/`eval:full`, without agreeing on it first: they cost money.
 7. **Don't build on the chat / "brand agent"** (`runtime/`, the `chat` page, `CHAT_ENABLED`). It's switched off and isn't part of the plan. Agents are people's own Claude over MCP.
 8. **Never commit `.env.local`**, uploaded files (`.data/`) or the local-only `docs/` folder (all git-ignored).
@@ -301,7 +309,9 @@ Never edit a migration that has already been merged: add a new one.
    - where it's offered (`surfaces`);
    - a `handler` that does the work with the transaction it's given (`db`).
    
-   Flags: `peopleOnly` (AI apps never see it), `roles` (only these roles may call it at all), `batch` (the owner may approve some of its items).
+   Flags: `peopleOnly` (AI apps never see it), `roles` (only these roles may call it at all), `batch` (the owner may approve some of its items), `private` (the input is the person's own data: the action log keeps no copy and Activity leaves it out; only for `read` and `personal` tools).
+
+   Action class `personal` is for changes to the caller's own space (their memory, their own tasks): it always runs, from any surface. Use it only when nothing in the brand changes.
 2. Add it to that file's export list, which `src/lib/tools/index.ts` collects into `TOOLS`.
 3. Give it a plain name in `src/components/workspace/format.ts` (shown in Activity and Approvals).
 4. If it changes things, add an approval card for it in `src/lib/surfaces/` so the owner sees exactly what would change.

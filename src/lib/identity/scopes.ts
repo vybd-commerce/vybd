@@ -4,8 +4,8 @@
  * Add a scope only once a tool declares it. Writes over MCP still go to approval whatever the scope (decision D3).
  */
 export const SCOPES = {
-  "brand:read": "See your brands, briefs and activity",
-  "brand:write": "Propose changes to your brands (you approve each one in agent-vybd)",
+  "brand:read": "See your brands, briefs and activity, and your own notes and tasks",
+  "brand:write": "Propose changes to your brands (the owner approves each one), and keep your own notes and tasks",
 } as const;
 
 export type Scope = keyof typeof SCOPES;

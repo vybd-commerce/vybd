@@ -19,11 +19,12 @@ const CLASS_NAMES: Record<ActionClass, string> = {
   read: "reading",
   draft: "drafts",
   instant_tool: "instant tools",
-  delegate: "handing tasks on",
+  delegate: "giving tasks to others",
   write_knowledge: "changes to your brand's knowledge",
   paid_job: "paid jobs",
   post_gig: "posting gigs",
   connector_write: "changes in connected apps",
+  personal: "your own notes and tasks",
 };
 const MODE_NAMES: Record<Verdict, string> = { auto: "run without asking", ask: "need approval", block: "never run" };
 const MODE_NAMES_DEFAULT: Record<Verdict, string> = { auto: "run without asking by default", ask: "need approval by default", block: "are off by default" };
@@ -60,7 +61,7 @@ const raise = (v: Verdict): Verdict => (v === "auto" ? "ask" : v);
 /**
  * The policy decision, as a pure function. Order matters:
  *   1. hard rules (block, always win) and the delegation depth limit
- *   2. the owner editing the brand's knowledge themselves on the web applies it; anyone else's edit asks
+ *   2. a person's own memory and tasks always run; the owner editing the brand's knowledge themselves on the web applies it; anyone else's edit asks
  *   3. the brand's mode for the class, or the default; class floors and limits
  *   4. escalations that can only raise auto to ask: writes from MCP, writes in a tainted run
  */
@@ -77,6 +78,10 @@ export function decide(action: ProposedAction, ctx: Ctx, policy: BrandPolicy): P
   if (cls === "delegate" && ctx.depth >= MAX_DELEGATION_DEPTH) {
     return { verdict: "block", rule: "delegation_depth", reasons: [`Tasks can be handed on at most ${MAX_DELEGATION_DEPTH} times`] };
   }
+
+  // A person's own memory and tasks: nothing in the brand changes, so it runs, from any surface and for their own
+  // agent too. Promoting a note into brand knowledge is write_knowledge, and handing a task to someone is delegate.
+  if (cls === "personal") return { verdict: "auto", reasons: ["Only your own notes and tasks change, so it runs"] };
 
   // Direct edits: only the owner, by hand, on the web. Their own agent and AI apps still ask (see ALWAYS_ASK),
   // because an agent may have read something untrustworthy. Hard rules above still apply to everyone.

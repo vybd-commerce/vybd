@@ -55,11 +55,18 @@ describe("listing", () => {
       "get_knowledge_item",
       "get_product",
       "get_supplier",
+      "get_task",
       "list_beliefs",
       "list_brands",
       "list_knowledge",
+      "list_research",
+      "list_tasks",
+      "list_team",
       "propose_brief_edit",
+      "recall",
       "search_knowledge",
+      "start_brainstorm",
+      "start_research",
     ]);
     const write = await connect(ownerId, ["brand:read", "brand:write"]);
     const tools = (await write.listTools()).tools;

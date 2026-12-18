@@ -1,5 +1,7 @@
 import { DBOS } from "@dbos-inc/dbos-sdk";
 import { sweepStagedFiles } from "@/lib/knowledge";
+import { sweepIdeas } from "@/lib/brainstorm";
+import { sweepResearchClaims } from "@/lib/research";
 import { remindOwners } from "@/lib/policy";
 import { WORKFLOWS, RUN_QUEUE, type Engine, type RunIds, type StepFn } from "@/lib/runtime";
 
@@ -16,7 +18,8 @@ export function registerWorkflows(engine: Engine, runtime: { readyToResume(): Pr
   /**
    * Every minute: remind owners of requests that have waited 72 hours (requests stay open), then resume any run
    * whose approvals are all decided but that didn't resume (a lost resume). The resume key is per pause, so
-   * this is safe to repeat. Then remove uploads that never became knowledge (rejected, or adding them failed).
+   * this is safe to repeat. Then remove uploads that never became knowledge (rejected, or adding them failed), and
+   * private research claims nobody will use (never sent within 60 days, or not accepted 30 days ago).
    */
   const sweep = DBOS.registerWorkflow(
     async () => {
@@ -26,6 +29,9 @@ export function registerWorkflows(engine: Engine, runtime: { readyToResume(): Pr
         await DBOS.startWorkflow(resumeRun, { workflowID: r.key, queueName: RUN_QUEUE })({ runId: r.runId, brandId: r.brandId, principalId: r.principalId });
       }
       await DBOS.runStep(() => sweepStagedFiles(new Date()).then((r) => r.length), { name: "staged-files" });
+      await DBOS.runStep(() => sweepResearchClaims(new Date()).then((r) => r.length), { name: "research-claims" });
+      // Ideas nobody shortlisted or shared, after 60 days.
+      await DBOS.runStep(() => sweepIdeas(new Date()).then((r) => r.length), { name: "ideas" });
     },
     { name: "approvalSweep" },
   );

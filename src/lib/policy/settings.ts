@@ -41,7 +41,7 @@ export const CLASS_RULES: Record<ActionClass, ClassRule> = {
       appliesTo: "auto",
     },
   },
-  delegate: { name: "Handing tasks on", about: "An agent asking another agent to do part of a task.", modes: ["block", "ask", "auto"] },
+  delegate: { name: "Giving tasks to others", about: "Giving a teammate a task, or handing on part of one. Tasks can be handed on at most 3 times.", modes: ["block", "ask", "auto"] },
   write_knowledge: {
     name: "Changes to the brand brain",
     about: "The brief, beliefs, knowledge, products and suppliers.",
@@ -71,6 +71,12 @@ export const CLASS_RULES: Record<ActionClass, ClassRule> = {
     about: "Writing to Shopify, Slack and other apps you connect.",
     modes: ["block", "ask", "auto"],
     fixed: "Requests from a connected AI app, or after an agent read outside content, still ask whatever you set.",
+  },
+  personal: {
+    name: "Their own notes and tasks",
+    about: "Each person's private memory and the tasks on their own list.",
+    modes: [],
+    fixed: "These change nothing in the brand, so they always run. Notes stay private to the person who wrote them; sharing one with the brand is a change you approve.",
   },
 };
 

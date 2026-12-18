@@ -122,7 +122,8 @@ export function createToolRunner({ registry, policy, now = () => new Date() }: D
       surface: ctx.surface,
       tool: tool.name,
       actionClass: tool.actionClass,
-      input,
+      // A private tool's input is the caller's own data (their memory): the brand's action log keeps no copy.
+      input: tool.private ? { private: true } : input,
       idempotencyKey: proposed.idempotencyKey,
       estCredits: String(proposed.estCredits),
       verdict: decision.verdict,
@@ -204,7 +205,16 @@ export function createToolRunner({ registry, policy, now = () => new Date() }: D
     }
     const parsed = tool.input.safeParse(rawInput);
     if (!parsed.success) return { status: "denied", reason: "invalid_input", message: z.prettifyError(parsed.error) };
-    const input = parsed.data as Record<string, unknown>;
+    let input = parsed.data as Record<string, unknown>;
+    if (tool.prepare) {
+      try {
+        input = await tool.prepare(input, ctx);
+      } catch (err) {
+        const status = (err as { status?: number }).status;
+        if (status && status < 500) return { status: "denied", reason: "invalid_input", message: (err as Error).message };
+        throw err;
+      }
+    }
 
     // Output guard: a write or draft never stores a secret (it would then show up in replies and exports).
     if (!tool.readOnly) {
@@ -274,6 +284,11 @@ export function createToolRunner({ registry, policy, now = () => new Date() }: D
 
     batchKeyOf(name) {
       return registry.get(name)?.batch?.key;
+    },
+
+    async approvalGate(name, db, action) {
+      const gate = registry.get(name)?.approvalGate;
+      return gate ? gate(db as Tx, action) : {};
     },
 
     executeApproved(actionId, ctx) {

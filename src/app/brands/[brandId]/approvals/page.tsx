@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { DecideButtons } from "@/components/workspace/decide";
 import { formIdOf, SURFACE_NAMES, timeAgo, toolTitle } from "@/components/workspace/format";
 import { requirePrincipal } from "@/lib/session";
-import { approvalsView, memberCtx, type KnowledgeCard, type ProductCard, type SupplierCard, type BeliefCard, type SettingCard } from "@/lib/surfaces";
+import { approvalsView, memberCtx, type KnowledgeCard, type ProductCard, type ResearchCard, type SupplierCard, type BeliefCard, type SettingCard } from "@/lib/surfaces";
 
 export default async function ApprovalsPage({ params }: PageProps<"/brands/[brandId]/approvals">) {
   const { brandId } = await params;
@@ -59,7 +59,9 @@ export default async function ApprovalsPage({ params }: PageProps<"/brands/[bran
                   </p>
                 )}
 
-                {i.setting ? (
+                {i.research ? (
+                  <ResearchChange card={i.research} canDecide={view.canDecide} pickFor={view.canDecide && approvable(i.research) > 1 ? i.approvalId : undefined} />
+                ) : i.setting ? (
                   <SettingChange card={i.setting} />
                 ) : i.belief ? (
                   <BeliefChange card={i.belief} />
@@ -107,7 +109,18 @@ export default async function ApprovalsPage({ params }: PageProps<"/brands/[bran
                 <div className="mt-5 flex flex-col gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-[12px] text-ink-3">Open until {view.canDecide ? "you decide" : "the owner decides"}</p>
                   {view.canDecide ? (
-                    <DecideButtons brandId={brandId} approvalId={i.approvalId} batch={i.knowledge?.kind === "add" && i.knowledge.items.length > 1 ? i.knowledge.items.length : undefined} />
+                    <DecideButtons
+                      brandId={brandId}
+                      approvalId={i.approvalId}
+                      approveBlocked={i.research?.secondLook === "needed" && !i.research.review ? "Waiting for a teammate’s second look." : undefined}
+                      batch={
+                        i.research && approvable(i.research) > 1
+                          ? approvable(i.research)
+                          : i.knowledge?.kind === "add" && i.knowledge.items.length > 1
+                            ? i.knowledge.items.length
+                            : undefined
+                      }
+                    />
                   ) : (
                     <p className="text-[13px] text-ink-2">Waiting for the owner to decide.</p>
                   )}
@@ -120,6 +133,97 @@ export default async function ApprovalsPage({ params }: PageProps<"/brands/[bran
     </div>
   );
 }
+
+/**
+ * Research claims to add to the brand's competitor records, each with its source, the quote our server found on that
+ * page, and what the checks flagged. `pickFor`: the approval whose claims the owner may tick on and off.
+ */
+function ResearchChange({ card, canDecide, pickFor }: { card: ResearchCard; canDecide: boolean; pickFor?: string }) {
+  const flagged = card.claims.filter((c) => c.needsSecondLook).length;
+  return (
+    <>
+      <p className="mt-4 text-[13px] text-ink-2">
+        Our server found each quote on its page.{" "}
+        {flagged > 0 && `${flagged} of ${card.claims.length} ${flagged === 1 ? "is" : "are"} flagged: prices, single sources or clashes with what the brain says. `}
+        {pickFor && "Untick anything you don’t want added."}
+      </p>
+      {card.secondLook === "needed" && !card.review && (
+        <p className="mt-2 rounded-lg bg-subtle px-3 py-2 text-[13px] text-ink">
+          {card.waitingFor
+            ? `Waiting for ${card.waitingFor.names.join(" or ")} to give the flagged claims a second look. If they haven’t within ${hoursUntil(card.waitingFor.openAt)}, anyone on the team can.`
+            : "Waiting for a teammate’s second look at the flagged claims, on their Competitors page."}{" "}
+          {canDecide ? "You can reject now; approving opens once they’ve looked." : "Then the owner decides."}
+        </p>
+      )}
+      {card.review && (
+        <p className="mt-2 rounded-lg bg-subtle px-3 py-2 text-[13px] text-ink">
+          {card.review.by} gave the flagged claims a second look{card.review.struck ? ` and struck ${card.review.struck}; struck claims can’t be added.` : " and kept them all."}
+        </p>
+      )}
+      {card.secondLook === "no_teammate" && (
+        <p className="mt-2 rounded-lg bg-subtle px-3 py-2 text-[13px] text-ink">
+          {canDecide ? "Nobody else on the team could give the flagged claims a second look, so check them yourself." : "Nobody else on the team could give the flagged claims a second look; the owner checks them."}
+        </p>
+      )}
+      <ul className="mt-2 divide-y divide-line rounded-xl border border-line" aria-label={`${card.claims.length} claim${card.claims.length === 1 ? "" : "s"} to add`}>
+        {card.claims.map((c, n) => (
+          <li key={n} className={`py-3 pr-4 ${pickFor ? "flex gap-3 pl-3" : "pl-4"}`}>
+            {pickFor &&
+              (c.struck ? (
+                <span className="mt-1 size-4 shrink-0" aria-hidden />
+              ) : (
+                <input
+                  type="checkbox"
+                  form={formIdOf(pickFor)}
+                  name="only"
+                  value={n}
+                  defaultChecked
+                  aria-label={`Add “${c.claim}”`}
+                  className="mt-1 size-4 shrink-0 accent-[var(--accent)]"
+                />
+              ))}
+            <div className={`min-w-0 flex-1 ${c.struck ? "opacity-60" : ""}`}>
+              <p className="text-[12px] text-ink-3">
+                {c.subject} · {c.field}
+                {c.struck ? (
+                  <span className="ml-2 font-medium text-danger">Struck in the second look</span>
+                ) : (
+                  c.needsSecondLook && <span className="ml-2 font-medium text-ink-2">Flagged</span>
+                )}
+              </p>
+              <p className={`mt-0.5 text-[14px] font-medium text-ink ${c.struck ? "line-through decoration-ink-3/60" : ""}`}>{c.claim}</p>
+              <blockquote className="mt-1.5 border-l-2 border-line pl-3 text-[13px] text-ink-2">
+                <span className="sr-only">Quote on the page: </span>“{c.quote}”
+              </blockquote>
+              <p className="mt-1.5 text-[12px] text-ink-3">
+                <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-2 hover:text-ink">
+                  {c.site}
+                </a>
+                {c.sourceDate && ` · dated ${c.sourceDate}`}
+                {` · ${c.sources >= 2 ? `${c.sources} websites agree` : "one source"}`}
+              </p>
+              {c.question && <p className="mt-1 text-[12px] text-ink-3">Answers: {c.question}</p>}
+              {c.clashesWith.length > 0 && (
+                <p className="mt-1.5 rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-danger">
+                  The brain already says: {c.clashesWith.map((x) => `“${x}”`).join(", ")}. Approving adds this beside it.
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** "5 hours" until a time, at least 1. */
+function hoursUntil(at: Date) {
+  const h = Math.max(1, Math.ceil((at.getTime() - Date.now()) / 3_600_000));
+  return `${h} hour${h === 1 ? "" : "s"}`;
+}
+
+/** Claims the owner can still approve: all but those struck in the second look. */
+const approvable = (card: ResearchCard) => card.claims.filter((c) => !c.struck).length;
 
 /** What a knowledge request would do: the items to add, the changes to one item, or the item to delete. */
 /** `pickFor`: the approval whose items the owner may tick on and off (a batch): each gets a checkbox in its decide form. */

@@ -45,3 +45,32 @@ export async function saveSettingAction(_: SettingFormState, form: FormData): Pr
       return { error: `Not saved: ${out.message}`, notice: null };
   }
 }
+
+/** Who gives research its second look, from the Approvals settings page. Only the owner; it applies at once (and is audited). */
+export async function saveResearchReviewersAction(_: SettingFormState, form: FormData): Promise<SettingFormState> {
+  const brandId = str(form, "brandId");
+  const { userId } = await requirePrincipal(`/brands/${brandId}/approvals/settings`);
+  const ctx = await memberCtx(userId, brandId);
+  if (!ctx) throw new NotFoundError("Brand not found");
+  if (ctx.role !== "owner") return { error: "Only the owner names research reviewers.", notice: null };
+  const userIds = form.getAll("reviewer").map(String).sort();
+  const key = createHash("sha256").update(JSON.stringify([ctx.principalId, userIds, Math.floor(Date.now() / 10_000)])).digest("hex").slice(0, 32);
+  const out = await runner.run("set_research_reviewers", { userIds }, ctx, { idempotencyKey: `reviewers:${key}` });
+  switch (out.status) {
+    case "done": {
+      refresh();
+      const { changed, reviewers } = out.output as { changed: boolean; reviewers: number };
+      if (!changed) return { error: null, notice: "Nothing changed." };
+      return { error: null, notice: reviewers ? "Saved. New research requests go to them first." : "Saved. Anyone on the team can review research." };
+    }
+    case "pending_approval":
+      refresh();
+      return { error: null, notice: "Sent for approval." };
+    case "blocked":
+      return { error: `Not saved. ${out.reasons.join(". ")}.`, notice: null };
+    case "failed":
+      return { error: `Not saved: ${out.error}`, notice: null };
+    case "denied":
+      return { error: `Not saved: ${out.message}`, notice: null };
+  }
+}

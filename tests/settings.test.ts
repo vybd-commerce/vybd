@@ -54,8 +54,9 @@ describe("approval settings", () => {
       ["paid_job", "ask", null, 0],
       ["post_gig", "ask", null, 0],
       ["connector_write", "ask", null, 0],
+      ["personal", "auto", null, 0],
     ]);
-    expect(all.filter((s) => !s.rule.modes.length).map((s) => s.actionClass)).toEqual(["read", "write_knowledge"]);
+    expect(all.filter((s) => !s.rule.modes.length).map((s) => s.actionClass)).toEqual(["read", "write_knowledge", "personal"]);
   });
 
   it("the owner's change applies to the next request, and is versioned", async () => {

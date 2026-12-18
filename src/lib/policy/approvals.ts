@@ -77,8 +77,21 @@ export function createApprovalService({ runner, now = () => new Date(), onDecide
           throw new InvalidStateError(`This approval was already ${row.decision}`);
         }
 
+        // A step that must come first (a teammate's second look) can hold the approval, or rule some items out.
+        let only = opts?.only;
+        if (decision === "approved") {
+          const gate = await runner.approvalGate(action.tool, tx, { id: action.id, input: action.input });
+          if (gate.blocked) throw new InvalidStateError(gate.blocked);
+          if (gate.exclude?.length) {
+            const key = runner.batchKeyOf(action.tool);
+            const all = key && Array.isArray(action.input[key]) ? (action.input[key] as unknown[]).map((_, n) => n) : [];
+            only = (only ?? all).filter((n) => !gate.exclude!.includes(n));
+            if (!only.length) throw new InvalidStateError("Nothing left to approve: everything ticked was struck in the second look. Reject the request instead.");
+          }
+        }
+
         // Part of a batch: check the choice before anything is recorded, then keep what runs beside the request.
-        const part = decision === "approved" && opts?.only ? partOf(runner.batchKeyOf(action.tool), action.input, opts.only) : null;
+        const part = decision === "approved" && only ? partOf(runner.batchKeyOf(action.tool), action.input, only) : null;
         if (part) await tx.update(schema.actions).set({ approvedInput: part.input }).where(eq(schema.actions.id, action.id));
 
         const at = now();

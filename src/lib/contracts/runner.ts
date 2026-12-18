@@ -1,3 +1,4 @@
+import type { ApprovalGate } from "./tools";
 import type { Ctx, Visibility } from "./ctx";
 
 /**
@@ -20,4 +21,6 @@ export interface ToolRunner {
   executeApproved(actionId: string, ctx: Ctx): Promise<ToolOutcome>;
   /** The input list of a batch tool the owner may approve item by item (ToolSpec.batch), or undefined. */
   batchKeyOf(tool: string): string | undefined;
+  /** The tool's approvalGate for a request, or nothing to check. `db` is the decision's transaction. */
+  approvalGate(tool: string, db: unknown, action: { id: string; input: Record<string, unknown> }): Promise<ApprovalGate>;
 }

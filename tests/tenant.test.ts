@@ -65,6 +65,17 @@ async function fillBrand(tx: Tx, brandId: string, userId: string) {
   await tx.insert(schema.variantSuppliers).values({ brandId, variantId: variant.id, supplierId: supplier.id, position: 1 });
   await tx.insert(schema.productVersions).values({ brandId, productId: product.id, version: 1, snapshot: {}, authorId: userId });
   await tx.insert(schema.invites).values({ tokenHash: randomUUID(), brandId, createdBy: userId, expiresAt: new Date(Date.now() + 86400_000) });
+  await tx.insert(schema.memories).values({ brandId, userId, text: "secret note" });
+  await tx.insert(schema.tasks).values({ brandId, title: "secret task", createdBy: userId, assigneeId: userId });
+  await tx.insert(schema.researchClaims).values({ brandId, userId, kind: "competitors", subject: "secret rival", field: "price", claim: "$1" });
+  await tx.insert(schema.researchReviews).values({ brandId, actionId: action.id, reviewerId: userId, struck: [] });
+  await tx.insert(schema.researchReviewers).values({ brandId, userId, addedBy: userId });
+  const [storm] = await tx.insert(schema.brainstorms).values({ brandId, userId, kind: "name", topic: "secret names" }).returning();
+  await tx.insert(schema.ideas).values({ brandId, brainstormId: storm.id, userId, text: "secret idea" });
+  const [rival] = await tx.insert(schema.competitors).values({ brandId, name: "secret rival", createdBy: userId }).returning();
+  await tx
+    .insert(schema.competitorFacts)
+    .values({ brandId, competitorId: rival.id, field: "price", claim: "$1", sourceUrl: "https://x.example", quote: "$1", checkedAt: new Date(), addedBy: userId });
   const [usage] = await tx.insert(schema.usageEvents).values({ brandId, runId: run.id, kind: "model", model: "claude", costUsd: "0.01" }).returning();
   await tx.insert(schema.creditLedger).values({ brandId, delta: "-1", reason: "usage", usageEventId: usage.id });
 }

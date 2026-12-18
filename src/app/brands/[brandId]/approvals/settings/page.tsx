@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { timeAgo } from "@/components/workspace/format";
+import { ResearchReviewersForm } from "@/components/workspace/research-reviewers";
 import { SettingForm } from "@/components/workspace/settings";
 import { requirePrincipal } from "@/lib/session";
 import { approvalSettingsView, memberCtx } from "@/lib/surfaces";
@@ -43,6 +44,9 @@ export default async function ApprovalSettingsPage({ params }: PageProps<"/brand
               }}
             />
           ))}
+        </div>
+        <div className="mt-8">
+          <ResearchReviewersForm brandId={brandId} canEdit={view.canEdit} openAfterHours={view.research.openAfterHours} team={view.research.team} />
         </div>
       </div>
     </div>

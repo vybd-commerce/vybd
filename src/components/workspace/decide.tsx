@@ -9,13 +9,15 @@ interface DecideButtonsProps {
   approvalId: string;
   /** A batch request with this many items: the card's item checkboxes belong to this form (form={formIdOf(...)}). */
   batch?: number;
+  /** Approving isn't possible yet (a step comes first): Approve is disabled, with this reason shown. Reject still works. */
+  approveBlocked?: string;
 }
 
 /**
  * Approve or reject one request. The server decides once; a second click returns the first result. For a batch the
  * owner unticks items on the card to leave them out: Approve then says how many of them it approves.
  */
-export function DecideButtons({ brandId, approvalId, batch = 0 }: DecideButtonsProps) {
+export function DecideButtons({ brandId, approvalId, batch = 0, approveBlocked }: DecideButtonsProps) {
   const [state, action, pending] = useActionState<FormState, FormData>(decideApproval, { error: null });
   const formId = formIdOf(approvalId);
   const [picked, setPicked] = useState(batch);
@@ -47,13 +49,14 @@ export function DecideButtons({ brandId, approvalId, batch = 0 }: DecideButtonsP
         <button
           name="decision"
           value="approved"
-          disabled={pending || (batch > 1 && picked === 0)}
+          disabled={pending || Boolean(approveBlocked) || (batch > 1 && picked === 0)}
           className="press h-9 flex-1 whitespace-nowrap rounded-full bg-accent px-5 font-medium text-accent-ink hover:bg-accent-hover disabled:opacity-60 sm:flex-none"
         >
           {pending ? "Saving…" : batch > 1 && picked === 0 ? "Approve" : partial ? `Approve ${picked} of ${batch}` : batch > 1 ? `Approve all ${batch}` : "Approve"}
         </button>
       </div>
-      {batch > 1 && picked === 0 && !state.error && <p className="text-[13px] text-ink-3">Tick at least one item to approve, or reject all.</p>}
+      {approveBlocked && !state.error && <p className="text-[13px] text-ink-3">{approveBlocked}</p>}
+      {!approveBlocked && batch > 1 && picked === 0 && !state.error && <p className="text-[13px] text-ink-3">Tick at least one item to approve, or reject all.</p>}
       {state.error && (
         <p role="alert" className="text-[13px] text-danger">
           {state.error}

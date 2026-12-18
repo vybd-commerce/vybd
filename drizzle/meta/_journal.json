@@ -148,6 +148,48 @@
       "when": 1797538019056,
       "tag": "0020_team_invites",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797569080031,
+      "tag": "0021_memory_and_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797584510907,
+      "tag": "0022_research",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797585730757,
+      "tag": "0023_research_cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797585970352,
+      "tag": "0024_research_reviews",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797586520672,
+      "tag": "0025_research_reviewers",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797586928439,
+      "tag": "0026_brainstorms",
+      "breakpoints": true
     }
   ]
 }

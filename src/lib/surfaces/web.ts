@@ -5,14 +5,18 @@ import type { ApprovalItem, Ctx, MemberRole, Visibility } from "@/lib/contracts"
 import { appUrl, chatEnabled, personCtx, withBrand, withUser } from "@/lib/core";
 import { BRIEF_FIELDS, BRIEF_LABELS, briefFieldsSchema, getBrief, isFilled, listItems, REQUIRED_FOR_USABLE, staleCount, type BriefFieldKey } from "@/lib/knowledge";
 import { roleCan } from "@/lib/identity";
+import { openTaskCount } from "@/lib/personal";
 import { pricedUnder, RULE_CHECK, violates, type RuleCheck } from "@/lib/policy";
-import { approvals } from "@/lib/system";
+import { approvals, PRIVATE_TOOLS } from "@/lib/system";
 import { knowledgeCardOf } from "./knowledge";
 import { productCardOf } from "./products";
+import { researchCardOf } from "./research";
+import { waitingForMyLook } from "@/lib/research";
 import { supplierCardOf } from "./suppliers";
 import { beliefCardOf } from "./beliefs";
 import { settingCardOf } from "./settings";
 import { teamCardOf } from "./team";
+import { taskCardOf } from "./personal";
 
 /**
  * M7 web surface (P0-16): what the workspace pages read. Every query runs under the brand's RLS scope, as the
@@ -61,7 +65,7 @@ export async function shellView(ctx: Ctx) {
         .where(and(eq(schema.conversations.startedBy, ctx.principalId), eq(schema.conversations.surface, "web")))
         .orderBy(desc(schema.conversations.createdAt))
         .limit(8);
-      return { brand, me, chats };
+      return { brand, me, chats, openTasks: await openTaskCount(tx, ctx), toReview: (await waitingForMyLook(tx, ctx)).length };
     }),
   ]);
   const brands = await withUser(ctx.principalId, (tx) =>
@@ -77,6 +81,9 @@ export async function shellView(ctx: Ctx) {
     brands,
     me: { name: inBrand.me?.name ?? null, email: inBrand.me?.email ?? "", role: ctx.role },
     pendingCount: pending.length,
+    openTasks: inBrand.openTasks,
+    /** Research requests waiting for this person's second look (Competitors page). */
+    toReview: inBrand.toReview,
     chats: inBrand.chats.map((c) => ({ id: c.id, title: (c.title ?? "New chat").slice(0, 60), createdAt: c.createdAt })),
     canSeeActivity: roleCan(ctx.role, "view_audit"),
     canSeeSuppliers: roleCan(ctx.role, "view_restricted"),
@@ -342,12 +349,14 @@ export async function approvalsView(ctx: Ctx) {
     const supplierCards = new Map<string, Awaited<ReturnType<typeof supplierCardOf>>>();
     const beliefCards = new Map<string, Awaited<ReturnType<typeof beliefCardOf>>>();
     const settingCards = new Map<string, Awaited<ReturnType<typeof settingCardOf>>>();
+    const researchCards = new Map<string, Awaited<ReturnType<typeof researchCardOf>>>();
     for (const i of items) {
+      researchCards.set(i.approvalId, await researchCardOf(tx, ctx, i));
       cards.set(i.approvalId, await knowledgeCardOf(tx, ctx, i));
       productCards.set(i.approvalId, await productCardOf(tx, ctx, i));
       supplierCards.set(i.approvalId, await supplierCardOf(tx, ctx, i));
       beliefCards.set(i.approvalId, await beliefCardOf(tx, ctx, i));
-      settingCards.set(i.approvalId, (await settingCardOf(tx, ctx, i)) ?? (await teamCardOf(tx, ctx, i)));
+      settingCards.set(i.approvalId, (await settingCardOf(tx, ctx, i)) ?? (await teamCardOf(tx, ctx, i)) ?? (await taskCardOf(tx, ctx, i)));
     }
     return {
       canDecide: roleCan(ctx.role, "approve_action"),
@@ -365,6 +374,7 @@ export async function approvalsView(ctx: Ctx) {
         supplier: supplierCards.get(i.approvalId) ?? null,
         belief: beliefCards.get(i.approvalId) ?? null,
         setting: settingCards.get(i.approvalId) ?? null,
+        research: researchCards.get(i.approvalId) ?? null,
       })),
     };
   });
@@ -417,7 +427,13 @@ export async function activityView(ctx: Ctx, opts: { all?: boolean; limit?: numb
       .select({ e: schema.auditEvents, tool: schema.actions.tool })
       .from(schema.auditEvents)
       .leftJoin(schema.actions, eq(schema.actions.id, schema.auditEvents.actionId))
-      .where(opts.all ? undefined : dsql`${schema.auditEvents.event} ~ ${CHANGE_EVENTS.source}`)
+      .where(
+        and(
+          opts.all ? undefined : dsql`${schema.auditEvents.event} ~ ${CHANGE_EVENTS.source}`,
+          // Someone's private memory isn't the brand's business: not even that they used it.
+          dsql`coalesce(${schema.actions.tool}, ${schema.auditEvents.refs} ->> 'tool', '') not in (${dsql.join(PRIVATE_TOOLS.map((n) => dsql`${n}`), dsql`, `)})`,
+        ),
+      )
       .orderBy(desc(schema.auditEvents.id))
       .limit(opts.limit ?? 200);
     const people = await names(tx, rows.flatMap(({ e }) => [e.principalId, e.actorKind === "person" ? e.actorId : null]));

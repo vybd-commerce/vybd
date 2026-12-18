@@ -449,6 +449,229 @@ export const knowledgeChunks = pgTable(
   (t) => [index("knowledge_chunks_item_idx").on(t.itemId), index("knowledge_chunks_tsv_idx").using("gin", t.tsv)],
 );
 
+/**
+ * M4: one person's private memory in a brand: notes they (or their own Claude) keep for later. Row-level security
+ * shows a row only to the person it belongs to, not even to the owner (migration 0021). Sharing one with the brand
+ * is a knowledge request the owner approves (promote_memory); promoted_item_id then points at the item made from it.
+ */
+export const memories = pgTable(
+  "memories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    title: text("title"),
+    text: text("text").notNull(),
+    /** Saved by the person by hand, or by their own AI (Claude over MCP). */
+    savedBy: actorKind("saved_by").notNull().default("person"),
+    promotedItemId: uuid("promoted_item_id").references(() => knowledgeItems.id, { onDelete: "set null" }),
+    promotedAt: timestamp("promoted_at"),
+    tsv: tsvector("tsv")
+      .notNull()
+      .generatedAlwaysAs(
+        sql`setweight(to_tsvector('english', coalesce(title, '')), 'A') || to_tsvector('english', text)`,
+      ),
+    createdAt: created(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("memories_owner_idx").on(t.brandId, t.userId, t.updatedAt), index("memories_tsv_idx").using("gin", t.tsv)],
+);
+
+export const taskStatus = pgEnum("task_status", ["open", "done", "cancelled"]);
+
+/**
+ * M4: tasks. A task is on one person's list (assignee_id) and was given by someone (created_by), often the same
+ * person. Only the people on a task see it (row-level security, migration 0021). A task handed on from another
+ * points at it (parent_id); depth counts the hand-offs, at most MAX_DELEGATION_DEPTH.
+ */
+export const tasks = pgTable(
+  "tasks",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    title: text("title").notNull(),
+    notes: text("notes").notNull().default(""),
+    status: taskStatus("status").notNull().default("open"),
+    createdBy: userRef("created_by"),
+    assigneeId: userRef("assignee_id"),
+    /** Made by the person by hand, or by their own AI. */
+    createdVia: actorKind("created_via").notNull().default("person"),
+    dueOn: date("due_on", { mode: "string" }),
+    parentId: uuid("parent_id").references((): AnyPgColumn => tasks.id, { onDelete: "set null" }),
+    depth: integer("depth").notNull().default(0),
+    version: integer("version").notNull().default(1),
+    doneAt: timestamp("done_at"),
+    createdAt: created(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("tasks_assignee_idx").on(t.brandId, t.assigneeId, t.status),
+    index("tasks_creator_idx").on(t.brandId, t.createdBy, t.status),
+    index("tasks_parent_idx").on(t.parentId),
+  ],
+);
+
+/**
+ * M4 research: a person's research claims, one fact each, saved by them or their own Claude. Private to that person
+ * (row-level security, migration 0022), like their memory. A claim reaches the brand only through check_research
+ * and propose_to_brain, which the owner approves claim by claim.
+ */
+export const researchClaims = pgTable(
+  "research_claims",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Which kind of research: competitors for now. */
+    kind: text("kind").notNull(),
+    /** What the claim is about, e.g. the competitor's name. */
+    subject: text("subject").notNull(),
+    /** Which fact it is, e.g. price or positioning. */
+    field: text("field").notNull(),
+    claim: text("claim").notNull(),
+    sourceUrl: text("source_url"),
+    /** The exact words on the source page that support the claim. */
+    quote: text("quote"),
+    sourceDate: date("source_date", { mode: "string" }),
+    /** The brand question it helps answer. */
+    question: text("question"),
+    savedBy: actorKind("saved_by").notNull().default("person"),
+    /** The last check_research result (see src/lib/research/checks.ts). */
+    check: jsonb("check").$type<Record<string, unknown>>(),
+    checkedAt: timestamp("checked_at"),
+    createdAt: created(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("research_claims_owner_idx").on(t.brandId, t.userId, t.kind, t.createdAt)],
+);
+
+/**
+ * A teammate's second look at a propose_to_brain request, before the owner decides: which of its flagged claims
+ * (prices, single-source claims, clashes with the brain) they struck. One per request; never the proposer or the owner.
+ */
+export const researchReviews = pgTable(
+  "research_reviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    actionId: uuid("action_id")
+      .notNull()
+      .references(() => actions.id, { onDelete: "cascade" }),
+    reviewerId: userRef("reviewer_id"),
+    /** Positions (from 0) in the request's claims that the reviewer struck. */
+    struck: jsonb("struck").$type<number[]>().notNull().default([]),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex("research_reviews_action_idx").on(t.actionId)],
+);
+
+/**
+ * M4 brainstorms: one person's round of ideas on one topic (names, products, angles, taglines). Private to that person
+ * until they share it from the web; then the whole team can read it (row-level security, migration 0026). Even the
+ * owner can't see an unshared brainstorm.
+ */
+export const brainstorms = pgTable(
+  "brainstorms",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    topic: text("topic").notNull(),
+    sharedAt: timestamp("shared_at"),
+    createdAt: created(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("brainstorms_owner_idx").on(t.brandId, t.userId, t.updatedAt)],
+);
+
+export const ideas = pgTable(
+  "ideas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    brainstormId: uuid("brainstorm_id")
+      .notNull()
+      .references(() => brainstorms.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    why: text("why"),
+    /** Product ideas: the price it would sell at, in cents, checked against the price floor. */
+    priceCents: integer("price_cents"),
+    /** Claude's own scores against the brief, 1 to 5: fit (the customer and positioning), fresh (unlike rivals), clear. */
+    scores: jsonb("scores").$type<{ fit: number; fresh: number; clear: number }>(),
+    /** What our server noticed but didn't block, e.g. a name a competitor already uses. */
+    flags: jsonb("flags").$type<string[]>().notNull().default([]),
+    shortlisted: boolean("shortlisted").notNull().default(false),
+    savedBy: actorKind("saved_by").notNull().default("agent"),
+    createdAt: created(),
+  },
+  (t) => [index("ideas_brainstorm_idx").on(t.brainstormId), index("ideas_owner_idx").on(t.brandId, t.userId)],
+);
+
+/**
+ * Teammates the owner named to give research its second look. With none named, any teammate who isn't the proposer
+ * or the owner can; named reviewers have REVIEW_OPEN_AFTER_HOURS before a request opens to everyone.
+ */
+export const researchReviewers = pgTable(
+  "research_reviewers",
+  {
+    brandId: brandId(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    addedBy: userRef("added_by"),
+    createdAt: created(),
+  },
+  (t) => [primaryKey({ columns: [t.brandId, t.userId] })],
+);
+
+/** The brand's competitors. Their facts come only from approved research claims (competitor_facts). */
+export const competitors = pgTable(
+  "competitors",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    name: text("name").notNull(),
+    createdBy: userRef("created_by"),
+    createdAt: created(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("competitors_brand_name_idx").on(t.brandId, sql`lower(${t.name})`)],
+);
+
+/** One checked, approved fact about a competitor, with its source and quote. */
+export const competitorFacts = pgTable(
+  "competitor_facts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    competitorId: uuid("competitor_id")
+      .notNull()
+      .references(() => competitors.id, { onDelete: "cascade" }),
+    field: text("field").notNull(),
+    claim: text("claim").notNull(),
+    sourceUrl: text("source_url").notNull(),
+    quote: text("quote").notNull(),
+    sourceDate: date("source_date", { mode: "string" }),
+    /** When our server last found the quote on the page. */
+    checkedAt: timestamp("checked_at").notNull(),
+    /** How many independent websites back it (1 or 2+). */
+    sources: integer("sources").notNull().default(1),
+    addedBy: userRef("added_by"),
+    createdAt: created(),
+  },
+  (t) => [index("competitor_facts_competitor_idx").on(t.competitorId, t.field)],
+);
+
 export const conversations = pgTable(
   "conversations",
   {
