@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>agent-vybd · personal agent tools in Claude Desktop</title>
+<!-- Source of assets/tools-guide.png. Regenerate: open at 1800 px wide and screenshot the full page at 2x. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..700&family=Geist+Mono:wght@400;500&family=Instrument+Serif&display=block" rel="stylesheet">
+<style>
+:root { --ink: #0f1b33; --ink2: #5b6270; --ink3: #8a909c; --line: #e7e9ed; --subtle: #f3f4f6; --accent: #1bb59b; --accentSoft: #e8f7f3; --amber: #9a5b00; --amberSoft: #fdf3e3; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1800px; background: #f6f7f9; font-family: 'DM Sans', sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; padding: 48px 52px 44px; }
+h1 { font-family: 'Instrument Serif', serif; font-weight: 400; font-size: 58px; letter-spacing: -0.015em; line-height: 1; }
+.lede { font-size: 20px; color: var(--ink2); margin-top: 12px; max-width: 860px; line-height: 1.45; }
+.head { display: grid; grid-template-columns: 1fr 820px; gap: 40px; align-items: end; }
+.how { display: flex; flex-direction: column; gap: 10px; }
+.how div { flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; font-size: 17px; line-height: 1.35; display: flex; gap: 12px; align-items: flex-start; }
+.how b.n { flex: none; width: 28px; height: 28px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 15px; display: grid; place-items: center; }
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-top: 28px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px 24px 20px; display: flex; flex-direction: column; }
+.top { display: flex; align-items: center; gap: 12px; }
+.num { width: 34px; height: 34px; border-radius: 10px; background: var(--accentSoft); color: var(--ink); font-weight: 700; font-size: 17px; display: grid; place-items: center; flex: none; }
+.name { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
+.stage { margin-left: auto; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink3); }
+.what { font-size: 17.5px; color: var(--ink2); margin-top: 10px; line-height: 1.42; }
+.ask { margin-top: 14px; background: var(--subtle); border-radius: 12px; padding: 12px 14px; font-size: 17.5px; line-height: 1.38; }
+.ask span { display: block; font-size: 12.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ink3); margin-bottom: 3px; }
+.flow { margin-top: 14px; font-family: 'Geist Mono', monospace; font-size: 14.5px; color: var(--ink); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 2px; }
+.flow code { background: #fff; border: 1px solid var(--line); border-radius: 7px; padding: 2px 7px; white-space: nowrap; }
+.flow i { font-style: normal; color: var(--ink3); padding: 0 3px; }
+.foot { margin-top: auto; padding-top: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 16px; color: var(--ink2); }
+.foot b { color: var(--ink); font-weight: 600; }
+.pill { font-size: 13.5px; font-weight: 600; border-radius: 99px; padding: 4px 11px; }
+.p { background: var(--accentSoft); color: #0b6b5a; }
+.o { background: var(--amberSoft); color: var(--amber); }
+.rules { margin-top: 22px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px 22px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 34px; font-size: 16.5px; line-height: 1.4; color: var(--ink2); }
+.rules b { color: var(--ink); font-weight: 600; }
+.rules .h { grid-column: 1 / -1; font-size: 13px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--ink3); }
+</style>
+</head>
+<body>
+<div class="head"><div><h1>Personal agent tools in Claude Desktop</h1>
+<p class="lede">Connect your own Claude Desktop to agent-vybd over MCP and it gets these 8 tools. You don't call them by name: ask in plain words and Claude picks the right ones. Our server does the checking and the maths.</p></div>
+<div class="how">
+  <div><b class="n">1</b><span><b>Add agent-vybd</b> to Claude Desktop's config (README → Connect Claude over MCP)</span></div>
+  <div><b class="n">2</b><span><b>Restart Claude Desktop</b> and sign in on the page that opens</span></div>
+  <div><b class="n">3</b><span><b>Ask</b> in plain words, and allow the tools when Claude asks</span></div>
+</div></div>
+
+<div class="grid">
+  <div class="card">
+    <div class="top"><span class="num">1</span><span class="name">Competitor research</span><span class="stage">Validate</span></div>
+    <p class="what">Claude researches rivals and saves each claim with a quote. Our server opens every source page and checks the quote is there.</p>
+    <p class="ask"><span>Ask Claude</span>“Research our top 3 competitors: their candle prices and what wax they use.”</p>
+    <p class="flow"><code>start_research</code><i>→</i><code>save_research</code><i>→</i><code>check_research</code><i>→</i><code>propose_to_brain</code></p>
+    <p class="foot">Lands in <b>Competitors</b><span class="pill o">Owner approves each claim</span></p>
+  </div>
+  <div class="card">
+    <div class="top"><span class="num">2</span><span class="name">Brainstorm</span><span class="stage">Shape</span></div>
+    <p class="what">Names, products, angles and taglines, scored against the brief. Ideas that break a hard rule are never saved.</p>
+    <p class="ask"><span>Ask Claude</span>“Brainstorm 20 names for our refill pouch and shortlist your top 3.”</p>
+    <p class="flow"><code>start_brainstorm</code><i>→</i><code>save_ideas</code><i>→</i><code>shortlist_idea</code></p>
+    <p class="foot">Lands in <b>Ideas</b><span class="pill p">Private until you share</span></p>
+  </div>
+  <div class="card">
+    <div class="top"><span class="num">3</span><span class="name">Copywriter</span><span class="stage">Validate</span></div>
+    <p class="what">Ads, posts, emails and landing text in the brand's voice, checked for banned words, prices, offers and length limits.</p>
+    <p class="ask"><span>Ask Claude</span>“Write 3 Instagram captions for the 8 oz candle and check them.”</p>
+    <p class="flow"><code>check_voice</code><i>→</i><code>save_draft</code><i>·</i><code>list_drafts</code></p>
+    <p class="foot">Lands in <b>Copy</b><span class="pill p">Private until you share</span></p>
+  </div>
+  <div class="card">
+    <div class="top"><span class="num">4</span><span class="name">Pricing</span><span class="stage">Validate</span></div>
+    <p class="what">Unit economics done on our server: landed cost, margin at each price, profit after ads, and the price for a target margin, checked against the price floor.</p>
+    <p class="ask"><span>Ask Claude</span>“Price the 8 oz candle at $34, $38 and $42 and save the plan.”</p>
+    <p class="flow"><code>price_check</code><i>→</i><code>save_price_plan</code><i>·</i><code>list_price_plans</code></p>
+    <p class="foot">Lands in <b>Prices</b><span class="pill p">Private until you share</span></p>
+  </div>
+  <div class="card">
+    <div class="top"><span class="num">5</span><span class="name">Supplier sourcing</span><span class="stage">Validate</span></div>
+    <p class="what">Claude finds candidates; our server ranks them, drops banned suppliers and lists what to ask. It writes a request for quote. Vybd never contacts a supplier.</p>
+    <p class="ask"><span>Ask Claude</span>“Find 5 US soy wax suppliers, compare them and draft a request for quote.”</p>
+    <p class="flow"><code>start_supplier_search</code><i>→</i><code>compare_suppliers</code><i>→</i><code>draft_rfq</code></p>
+    <p class="foot">Lands in <b>Copy</b> (the request)<span class="pill o">Adding a supplier: owner approves</span></p>
+  </div>
+  <div class="card">
+    <div class="top"><span class="num">6</span><span class="name">Customer interviews</span><span class="stage">Validate</span></div>
+    <p class="what">A guide that tests the brief's assumptions, then a log of each interview. The page adds up which assumptions hold up. No names or contact details.</p>
+    <p class="ask"><span>Ask Claude</span>“Give me an interview guide.” Later: “Log this interview: …”</p>
+    <p class="flow"><code>interview_guide</code><i>→</i><code>log_interview</code><i>→</i><code>list_insights</code></p>
+    <p class="foot">Lands in <b>Interviews</b><span class="pill p">Private until you share</span></p>
+  </div>
+  <div class="card">
+    <div class="top"><span class="num">7</span><span class="name">Personas</span><span class="stage">Shape</span></div>
+    <p class="what">Buyer personas drawn from the brief, your interviews and customer reviews. Every quote is checked where it came from before it's saved.</p>
+    <p class="ask"><span>Ask Claude</span>“Draw 2 buyer personas from our interviews and reviews.”</p>
+    <p class="flow"><code>start_personas</code><i>→</i><code>save_persona</code></p>
+    <p class="foot">Lands in <b>Personas</b><span class="pill p">Private until you share</span></p>
+  </div>
+  <div class="card">
+    <div class="top"><span class="num">8</span><span class="name">Market snapshot</span><span class="stage">Validate</span></div>
+    <p class="what">Size, growth, buyer groups, channels, prices and risks. Our server loads every source and checks every quote and number.</p>
+    <p class="ask"><span>Ask Claude</span>“Make a market snapshot of US soy candles.”</p>
+    <p class="flow"><code>start_market_snapshot</code><i>→</i><code>save_snapshot</code></p>
+    <p class="foot">Lands in <b>Knowledge</b><span class="pill o">Owner approves</span></p>
+  </div>
+</div>
+
+<div class="rules">
+  <span class="h">Good to know</span>
+  <span><b>Private until shared.</b> Your ideas, drafts, price plans, interviews and personas are yours alone, the owner included, until you share them on their page.</span>
+  <span><b>The brand changes only with the owner.</b> Anything Claude adds to the brand waits in the owner's Approvals.</span>
+  <span><b>Hard rules always win.</b> A price under the floor or a banned supplier is blocked for everyone.</span>
+  <span><b>Unshared work is cleaned up.</b> Private items left untouched for 60 days are deleted.</span>
+</div>
+</body>
+</html>
