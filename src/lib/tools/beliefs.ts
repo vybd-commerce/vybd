@@ -15,10 +15,11 @@ const enforce = z
   .discriminatedUnion("type", [
     z.object({ type: z.literal("price_floor"), minPrice: z.union([z.string().trim().min(1).max(20), z.number().positive()]).describe("The lowest price allowed, like 30.00.") }),
     z.object({ type: z.literal("banned_supplier"), names: z.array(z.string().trim().min(1).max(200)).min(1).max(50) }),
+    z.object({ type: z.literal("banned_words"), words: z.array(z.string().trim().min(1).max(60)).min(1).max(50) }),
   ])
   .nullable()
   .describe(
-    "Rules only: what policy enforces. price_floor blocks any price under minPrice; banned_supplier blocks those suppliers. " +
+    "Rules only: what policy enforces. price_floor blocks any price under minPrice; banned_supplier blocks those suppliers; banned_words blocks those words in products and the brief. " +
       "null: the rule guides agents but blocks nothing.",
   );
 const reason = z.string().max(500).optional().describe("Why, in one line. Shown to the owner on the approval card.");

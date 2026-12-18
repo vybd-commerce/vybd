@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { timeAgo } from "@/components/workspace/format";
-import { BrainstormActions, ShortlistToggle } from "@/components/workspace/ideas";
+import { BrainstormActions, ShortlistToggle } from "@/components/workspace/own-work";
 import { requirePrincipal } from "@/lib/session";
 import { ideasView, memberCtx, type IdeasView } from "@/lib/surfaces";
 

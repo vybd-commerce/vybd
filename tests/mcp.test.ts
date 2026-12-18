@@ -47,6 +47,7 @@ describe("listing", () => {
   it("a read-only token sees the reads and proposals; a write token also sees the writes", async () => {
     const read = await connect(ownerId, ["brand:read"]);
     expect((await read.listTools()).tools.map((t) => t.name).sort()).toEqual([
+      "check_voice",
       "find_products",
       "find_suppliers",
       "get_belief",
@@ -58,10 +59,13 @@ describe("listing", () => {
       "get_task",
       "list_beliefs",
       "list_brands",
+      "list_drafts",
       "list_knowledge",
+      "list_price_plans",
       "list_research",
       "list_tasks",
       "list_team",
+      "price_check",
       "propose_brief_edit",
       "recall",
       "search_knowledge",

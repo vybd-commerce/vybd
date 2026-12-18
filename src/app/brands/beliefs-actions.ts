@@ -50,6 +50,15 @@ function enforceOf(form: FormData, kind: string) {
   const type = str(form, "enforce");
   if (kind !== "rule" || !type || type === "none") return null;
   if (type === "price_floor") return { type: "price_floor" as const, minPrice: str(form, "minPrice") };
+  if (type === "banned_words") {
+    return {
+      type: "banned_words" as const,
+      words: str(form, "words")
+        .split(/[\n,]/)
+        .map((n) => n.trim())
+        .filter(Boolean),
+    };
+  }
   return {
     type: "banned_supplier" as const,
     names: str(form, "names")
@@ -68,6 +77,7 @@ export async function saveBeliefAction(_: BeliefFormState, form: FormData): Prom
   const enforce = enforceOf(form, kind);
   if (enforce?.type === "price_floor" && !enforce.minPrice) return { error: "Give the lowest price allowed, or choose not to enforce the rule.", notice: null };
   if (enforce?.type === "banned_supplier" && !enforce.names.length) return { error: "Name at least one supplier, one per line.", notice: null };
+  if (enforce?.type === "banned_words" && !enforce.words.length) return { error: "List at least one word or phrase.", notice: null };
   const note = str(form, "note").slice(0, 500);
   const beliefId = str(form, "beliefId");
   if (beliefId) {

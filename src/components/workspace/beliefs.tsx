@@ -13,7 +13,7 @@ type Kind = "voice" | "value" | "rule";
 export interface BeliefDraft {
   kind: Kind;
   text: string;
-  enforce: { type: "price_floor"; minPrice: string | number } | { type: "banned_supplier"; names: string[] } | null;
+  enforce: { type: "price_floor"; minPrice: string | number } | { type: "banned_supplier"; names: string[] } | { type: "banned_words"; words: string[] } | null;
 }
 
 const KINDS: { value: Kind; name: string; help: string; placeholder: string }[] = [
@@ -26,7 +26,7 @@ const KINDS: { value: Kind; name: string; help: string; placeholder: string }[] 
 export function BeliefEditor({ brandId, beliefId, version, draft, appliesDirectly }: { brandId: string; beliefId?: string; version?: number; draft: BeliefDraft; appliesDirectly: boolean }) {
   const [state, action, pending] = useActionState(saveBeliefAction, initial);
   const [kind, setKind] = useState<Kind>(draft.kind);
-  const [enforce, setEnforce] = useState<"none" | "price_floor" | "banned_supplier">(draft.enforce?.type ?? "none");
+  const [enforce, setEnforce] = useState<"none" | "price_floor" | "banned_supplier" | "banned_words">(draft.enforce?.type ?? "none");
   const k = KINDS.find((x) => x.value === kind)!;
   return (
     <form key={version} action={action} className="mt-6 space-y-5">
@@ -73,6 +73,7 @@ export function BeliefEditor({ brandId, beliefId, version, draft, appliesDirectl
                 ["none", "No, agents follow it"],
                 ["price_floor", "Yes: a lowest price"],
                 ["banned_supplier", "Yes: suppliers we never use"],
+                ["banned_words", "Yes: words we never say"],
               ] as const
             ).map(([v, name]) => (
               <label key={v} className="flex items-center gap-2">
@@ -96,6 +97,23 @@ export function BeliefEditor({ brandId, beliefId, version, draft, appliesDirectl
                 defaultValue={draft.enforce?.type === "price_floor" ? String(draft.enforce.minPrice) : ""}
                 placeholder="30.00"
                 className={input}
+              />
+            </div>
+          )}
+          {enforce === "banned_words" && (
+            <div className="mt-3">
+              <label htmlFor="b-words" className={label}>
+                Words or phrases, one per line
+              </label>
+              <p className={hint}>Blocked in products and the brief, and flagged in copy your Claude writes.</p>
+              <textarea
+                id="b-words"
+                name="words"
+                required
+                rows={3}
+                defaultValue={draft.enforce?.type === "banned_words" ? draft.enforce.words.join("\n") : ""}
+                placeholder={"cheap\nluxury\nclean beauty"}
+                className="mt-1.5 w-full resize-y rounded-lg border border-line bg-bg px-3 py-2 text-[15px] leading-6 text-body outline-none focus:border-ink-3"
               />
             </div>
           )}

@@ -122,3 +122,37 @@ export async function ideasAction(_: PersonalFormState, form: FormData): Promise
       return { error: "Unknown change.", notice: null };
   }
 }
+
+/** The Copy page: share with the team or make private, delete. Each only on the person's own drafts. */
+export async function draftAction(_: PersonalFormState, form: FormData): Promise<PersonalFormState> {
+  const ctx = await ctxFor(form, "copy");
+  const key = { idempotencyKey: str(form, "key") || randomUUID() };
+  const draftId = str(form, "draftId");
+  switch (str(form, "op")) {
+    case "share":
+      return result(await runner.run("share_draft", { draftId, shared: true }, ctx, key), () => "Shared with the team.");
+    case "unshare":
+      return result(await runner.run("share_draft", { draftId, shared: false }, ctx, key), () => "Private again.");
+    case "delete":
+      return result(await runner.run("delete_draft", { draftId }, ctx, key), () => "Deleted.");
+    default:
+      return { error: "Unknown change.", notice: null };
+  }
+}
+
+/** The Prices page: share with the team or make private, delete. Each only on the person's own plans. */
+export async function planAction(_: PersonalFormState, form: FormData): Promise<PersonalFormState> {
+  const ctx = await ctxFor(form, "prices");
+  const key = { idempotencyKey: str(form, "key") || randomUUID() };
+  const planId = str(form, "planId");
+  switch (str(form, "op")) {
+    case "share":
+      return result(await runner.run("share_price_plan", { planId, shared: true }, ctx, key), () => "Shared with the team.");
+    case "unshare":
+      return result(await runner.run("share_price_plan", { planId, shared: false }, ctx, key), () => "Private again.");
+    case "delete":
+      return result(await runner.run("delete_price_plan", { planId }, ctx, key), () => "Deleted.");
+    default:
+      return { error: "Unknown change.", notice: null };
+  }
+}

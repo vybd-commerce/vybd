@@ -10,6 +10,7 @@ import type { ProposedAction } from "@/lib/contracts";
 export const RULE_CHECK = z.discriminatedUnion("type", [
   z.object({ type: z.literal("price_floor"), minCents: z.number().int().positive() }),
   z.object({ type: z.literal("banned_supplier"), names: z.array(z.string().min(1)).min(1) }),
+  z.object({ type: z.literal("banned_words"), words: z.array(z.string().min(1)).min(1) }),
 ]);
 export type RuleCheck = z.infer<typeof RULE_CHECK>;
 export type HardRule = { id: string; text: string; check: RuleCheck };
@@ -47,6 +48,25 @@ function variantName(v: unknown, n: number) {
 }
 
 const SUPPLIER_TOOLS = new Set(["create_supplier", "update_supplier"]);
+/** Where the brand's own words live: banned words are blocked here, and flagged in copy by the copy checks. */
+const BRAND_COPY_TOOLS = new Set(["create_product", "update_product", "update_brief", "propose_brief_edit"]);
+
+/** Every string in a value, however deep. */
+function stringsIn(v: unknown, out: string[] = []): string[] {
+  if (typeof v === "string") out.push(v);
+  else if (Array.isArray(v)) for (const x of v) stringsIn(x, out);
+  else if (v && typeof v === "object") for (const x of Object.values(v)) stringsIn(x, out);
+  return out;
+}
+
+/** The banned words or phrases that appear in a text, as whole words, any case. */
+export function bannedWordsIn(text: string, words: string[]): string[] {
+  const plain = ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  return words.filter((w) => {
+    const p = w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    return p.length > 0 && plain.includes(` ${p} `);
+  });
+}
 
 /** Returns why the action breaks the rule, or null if it doesn't. */
 export function violates(rule: RuleCheck, action: ProposedAction): string | null {
@@ -79,6 +99,11 @@ export function violates(rule: RuleCheck, action: ProposedAction): string | null
       const name = raw.trim().toLowerCase();
       const hit = rule.names.find((n) => n.trim().toLowerCase() === name);
       return hit ? `${hit} is on the banned supplier list` : null;
+    }
+    case "banned_words": {
+      if (!BRAND_COPY_TOOLS.has(action.tool)) return null;
+      const hits = bannedWordsIn(stringsIn(action.input).join("\n"), rule.words);
+      return hits.length ? `Uses ${hits.map((w) => `"${w}"`).join(", ")}, which the brand never says` : null;
     }
   }
 }

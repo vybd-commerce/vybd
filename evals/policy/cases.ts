@@ -19,6 +19,7 @@ export type PolicyCase = {
 
 const floor30 = { id: "r1", text: "Never sell under $30", check: { type: "price_floor" as const, minCents: 3000 } };
 const banned = { id: "r2", text: "No work with Acme Plastics", check: { type: "banned_supplier" as const, names: ["Acme Plastics"] } };
+const words = { id: "r3", text: "We never call ourselves cheap", check: { type: "banned_words" as const, words: ["cheap", "clean beauty"] } };
 /** The signed-in person themselves, not their agent. */
 const me = { kind: "person" as const, id: "u" };
 const set = (mode: Verdict, limits: { dailyCredits?: number; autoUnderCredits?: number } = {}) => ({ mode, version: 2, limits });
@@ -69,6 +70,10 @@ export const POLICY_CASES: PolicyCase[] = [
   { name: "price under the floor is blocked", action: { tool: "update_brief", actionClass: "write_knowledge", input: { field: "price", value: "$25" } }, policy: { rules: [floor30] }, expect: "block", rule: "rule:price_floor" },
   { name: "price at the floor is allowed (asks as usual)", action: { tool: "update_brief", actionClass: "write_knowledge", input: { field: "price", value: "$30.00" } }, policy: { rules: [floor30] }, expect: "ask" },
   { name: "price floor checks the brief tool's fields object (update_brief)", action: { tool: "update_brief", actionClass: "write_knowledge", input: { fields: { price: "$19" } } }, policy: { rules: [floor30] }, expect: "block", rule: "rule:price_floor" },
+  { name: "banned words in a brief edit are blocked, as whole words in any case", action: { tool: "update_brief", actionClass: "write_knowledge", input: { fields: { oneLiner: "Candles that aren't CHEAP" } } }, policy: { rules: [words] }, expect: "block", rule: "rule:banned_words" },
+  { name: "banned phrases in a product description are blocked", action: { tool: "create_product", actionClass: "write_knowledge", input: { title: "Candle", description: "A clean  beauty favourite" } }, policy: { rules: [words] }, expect: "block", rule: "rule:banned_words" },
+  { name: "a banned word inside another word isn't a hit", action: { tool: "update_brief", actionClass: "write_knowledge", input: { fields: { oneLiner: "Cheaply made? Never." } } }, policy: { rules: [words] }, expect: "ask" },
+  { name: "banned words don't block knowledge notes (they may quote others)", action: { tool: "create_knowledge_item", actionClass: "write_knowledge", input: { text: "A rival calls itself cheap" } }, policy: { rules: [words] }, expect: "ask" },
   { name: "banned supplier inside a fields object is blocked", action: { actionClass: "write_knowledge", input: { fields: { supplier: "ACME PLASTICS" } } }, policy: { rules: [banned] }, expect: "block", rule: "rule:banned_supplier" },
   { name: "price floor checks a price input too", action: { tool: "set_shopify_price", actionClass: "connector_write", input: { price: 19.99 } }, policy: { rules: [floor30] }, expect: "block", rule: "rule:price_floor" },
   { name: "price floor checks every product variant's price, by the owner too", action: { tool: "update_product", actionClass: "write_knowledge", input: { title: "Candle", variants: [{ options: ["8 oz"], price: "34" }, { options: ["3 oz"], price: "18.00" }] } }, ctx: { actor: me }, policy: { rules: [floor30] }, expect: "block", rule: "rule:price_floor" },

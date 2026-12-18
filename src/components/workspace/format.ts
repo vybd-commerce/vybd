@@ -55,6 +55,16 @@ const TOOL_NOUNS: Record<string, string> = {
   shortlist_idea: "ideas shortlisted",
   share_brainstorm: "a brainstorm shared",
   delete_brainstorm: "a brainstorm deleted",
+  check_voice: "copy checked",
+  save_draft: "a draft saved",
+  list_drafts: "drafts read",
+  share_draft: "a draft shared",
+  delete_draft: "a draft deleted",
+  price_check: "prices checked",
+  save_price_plan: "a price plan saved",
+  list_price_plans: "price plans read",
+  share_price_plan: "a price plan shared",
+  delete_price_plan: "a price plan deleted",
 };
 const TOOL_TITLES: Record<string, string> = {
   update_brief: "Edit the brand brief",
@@ -83,6 +93,16 @@ const TOOL_TITLES: Record<string, string> = {
   shortlist_idea: "Shortlist ideas",
   share_brainstorm: "Share a brainstorm",
   delete_brainstorm: "Delete a brainstorm",
+  check_voice: "Check copy",
+  save_draft: "Save a draft",
+  list_drafts: "Read drafts",
+  share_draft: "Share a draft",
+  delete_draft: "Delete a draft",
+  price_check: "Check prices",
+  save_price_plan: "Save a price plan",
+  list_price_plans: "Read price plans",
+  share_price_plan: "Share a price plan",
+  delete_price_plan: "Delete a price plan",
 };
 
 export const toolNoun = (tool: string | null) => (tool ? (TOOL_NOUNS[tool] ?? tool.replace(/_/g, " ")) : "an action");

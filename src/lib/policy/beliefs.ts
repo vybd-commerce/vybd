@@ -16,7 +16,7 @@ export const MAX_BELIEF_CHARS = 500;
 const MAX_BANNED_NAMES = 50;
 
 /** How a rule is enforced, as people and agents write it: a price in money, supplier names. */
-export type EnforceInput = { type: "price_floor"; minPrice: string | number } | { type: "banned_supplier"; names: string[] };
+export type EnforceInput = { type: "price_floor"; minPrice: string | number } | { type: "banned_supplier"; names: string[] } | { type: "banned_words"; words: string[] };
 
 export interface BeliefInput {
   kind: BeliefKind;
@@ -62,20 +62,32 @@ function checkOf(e: EnforceInput): RuleCheck {
     if (names.some((n) => n.length > 200)) throw new Error("A supplier name is at most 200 characters.");
     return RULE_CHECK.parse({ type: "banned_supplier", names });
   }
-  throw new Error(`Rules can be enforced as a price floor or a banned-supplier list, not "${String((e as { type: unknown }).type)}".`);
+  if (e.type === "banned_words") {
+    const seen = new Set<string>();
+    const words = (e.words ?? [])
+      .map((n) => String(n).replace(/\s+/g, " ").trim())
+      .filter((n) => n && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
+    if (!words.length) throw new Error("List at least one word or phrase.");
+    if (words.length > MAX_BANNED_NAMES) throw new Error(`At most ${MAX_BANNED_NAMES} words in one rule.`);
+    if (words.some((n) => n.length > 60)) throw new Error("A banned word or phrase is at most 60 characters.");
+    return RULE_CHECK.parse({ type: "banned_words", words });
+  }
+  throw new Error(`Rules can be enforced as a price floor, a banned-supplier list or banned words, not "${String((e as { type: unknown }).type)}".`);
 }
 
 /** The enforce input that gives back this check (for editors and for cards). */
 export function enforceOf(check: RuleCheck | null): EnforceInput | null {
   if (!check) return null;
-  return check.type === "price_floor" ? { type: "price_floor", minPrice: (check.minCents / 100).toFixed(2) } : { type: "banned_supplier", names: check.names };
+  if (check.type === "price_floor") return { type: "price_floor", minPrice: (check.minCents / 100).toFixed(2) };
+  return check.type === "banned_supplier" ? { type: "banned_supplier", names: check.names } : { type: "banned_words", words: check.words };
 }
 
 /** One line saying what a check does, for pages and cards. */
 export function describeCheck(check: RuleCheck | null): string | null {
   if (!check) return null;
   if (check.type === "price_floor") return `Blocks any price under ${(check.minCents / 100).toFixed(2)}`;
-  return `Blocks these suppliers: ${check.names.join(", ")}`;
+  if (check.type === "banned_supplier") return `Blocks these suppliers: ${check.names.join(", ")}`;
+  return `Blocks these words in products and the brief, and flags them in copy: ${check.words.join(", ")}`;
 }
 
 function rowToBelief(r: typeof schema.beliefs.$inferSelect): Belief {

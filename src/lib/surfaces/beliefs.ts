@@ -4,6 +4,7 @@ import type { ApprovalItem, BeliefKind, Ctx } from "@/lib/contracts";
 import { NotFoundError, withBrand } from "@/lib/core";
 import { roleCan } from "@/lib/identity";
 import {
+  enforceOf,
   beliefVersions,
   describeCheck,
   getBelief,
@@ -82,11 +83,17 @@ async function effectsOf(tx: Tx, brandId: string, before: { check: RuleCheck | n
           : now?.type === "price_floor"
             ? `The price floor drops from ${money(was.minCents)} to ${money(now.minCents)}.`
             : `Prices under ${money(was.minCents)} will no longer be blocked.`
-        : (() => {
-            const keep = new Set(now?.type === "banned_supplier" ? now.names.map((n) => n.toLowerCase()) : []);
-            const freed = was.names.filter((n) => !keep.has(n.toLowerCase()));
-            return freed.length ? `${freed.join(", ")} will no longer be blocked as a supplier.` : null;
-          })();
+        : was.type === "banned_supplier"
+          ? (() => {
+              const keep = new Set(now?.type === "banned_supplier" ? now.names.map((n) => n.toLowerCase()) : []);
+              const freed = was.names.filter((n) => !keep.has(n.toLowerCase()));
+              return freed.length ? `${freed.join(", ")} will no longer be blocked as a supplier.` : null;
+            })()
+          : (() => {
+              const keep = new Set(now?.type === "banned_words" ? now.words.map((n) => n.toLowerCase()) : []);
+              const freed = was.words.filter((n) => !keep.has(n.toLowerCase()));
+              return freed.length ? `${freed.map((w) => `"${w}"`).join(", ")} will no longer be blocked.` : null;
+            })();
     if (lost) effects.unshift(`Less protection: ${lost}`);
   }
   return effects;
@@ -125,7 +132,7 @@ export async function beliefCardOf(tx: Tx, ctx: Ctx, i: Pick<ApprovalItem, "tool
           : kind === "rule" && cur.check
             ? cur.check.type === "price_floor"
               ? { type: "price_floor", minPrice: money(cur.check.minCents) }
-              : { type: "banned_supplier", names: cur.check.names }
+              : enforceOf(cur.check)
             : null,
     });
   } catch (err) {

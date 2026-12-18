@@ -5,6 +5,8 @@ import { KNOWLEDGE_TOOLS } from "./knowledge";
 import { MEMORY_TOOLS } from "./memory";
 import { PRODUCT_TOOLS } from "./products";
 import { BRAINSTORM_TOOLS } from "./brainstorm";
+import { COPY_TOOLS } from "./copy";
+import { PRICING_TOOLS } from "./pricing";
 import { RESEARCH_TOOLS } from "./research";
 import { setApprovalSettingTool } from "./settings";
 import { SUPPLIER_TOOLS } from "./suppliers";
@@ -12,7 +14,7 @@ import { TASK_TOOLS } from "./tasks";
 import { TEAM_TOOLS } from "./team";
 import { fetchUrl } from "./web";
 
-export const TOOLS = [...BRIEF_TOOLS, ...BELIEF_TOOLS, ...KNOWLEDGE_TOOLS, ...PRODUCT_TOOLS, ...SUPPLIER_TOOLS, setApprovalSettingTool, ...TEAM_TOOLS, ...MEMORY_TOOLS, ...TASK_TOOLS, ...RESEARCH_TOOLS, ...BRAINSTORM_TOOLS, fetchUrl];
+export const TOOLS = [...BRIEF_TOOLS, ...BELIEF_TOOLS, ...KNOWLEDGE_TOOLS, ...PRODUCT_TOOLS, ...SUPPLIER_TOOLS, setApprovalSettingTool, ...TEAM_TOOLS, ...MEMORY_TOOLS, ...TASK_TOOLS, ...RESEARCH_TOOLS, ...BRAINSTORM_TOOLS, ...COPY_TOOLS, ...PRICING_TOOLS, fetchUrl];
 export { getBrandContext, getBriefTool, proposeBriefEdit, updateBrief } from "./brief";
 export { fetchUrl } from "./web";
 export { addBeliefTool, getBeliefTool, listBeliefsTool, updateBeliefTool } from "./beliefs";

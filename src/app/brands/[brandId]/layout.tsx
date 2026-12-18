@@ -114,6 +114,8 @@ function navItems(shell: Shell) {
     { href: `${base}/approvals`, label: "Approvals", exact: false, count: shell.pendingCount },
     { href: `${base}/tasks`, label: "Tasks", exact: false, count: shell.openTasks, countLabel: "open" },
     { href: `${base}/ideas`, label: "Ideas", exact: false, count: 0 },
+    { href: `${base}/copy`, label: "Copy", exact: false, count: 0 },
+    { href: `${base}/prices`, label: "Prices", exact: false, count: 0 },
     { href: `${base}/memory`, label: "My memory", exact: false, count: 0 },
     ...(shell.canSeeActivity ? [{ href: `${base}/activity`, label: "Activity", exact: false, count: 0 }] : []),
     { href: `${base}/team`, label: "Team", exact: false, count: 0 },

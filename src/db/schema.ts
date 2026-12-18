@@ -618,6 +618,61 @@ export const ideas = pgTable(
 );
 
 /**
+ * M4 copy drafts: an ad, post, email or landing text a person's Claude wrote with them. Private to that person until
+ * they share it from the web, like brainstorms (row-level security, migration 0027). Checks aren't stored: they run
+ * each time a draft is shown, so a rule added later still catches older copy.
+ */
+export const drafts = pgTable(
+  "drafts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    channel: text("channel").notNull(),
+    /** Headline or email subject. */
+    title: text("title"),
+    body: text("body").notNull(),
+    /** What it's for, in a line: "Launch week Instagram post". */
+    purpose: text("purpose"),
+    savedBy: actorKind("saved_by").notNull().default("agent"),
+    sharedAt: timestamp("shared_at"),
+    createdAt: created(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("drafts_owner_idx").on(t.brandId, t.userId, t.updatedAt)],
+);
+
+/**
+ * M4 price plans: one person's unit economics for a product at a few prices. Private to that person until they share
+ * it from the web (row-level security, migration 0028). A plan built on the brand's stored costs, which only owners
+ * and admins see, can never be shared. Results aren't stored: they're worked out from the inputs each time.
+ */
+export const pricePlans = pgTable(
+  "price_plans",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    variantId: uuid("variant_id").references(() => productVariants.id, { onDelete: "set null" }),
+    prices: jsonb("prices").$type<number[]>().notNull(),
+    costs: jsonb("costs").$type<Record<string, number | null>>().notNull(),
+    /** The unit cost came from the brand's own (restricted) product costs. */
+    usesBrandCosts: boolean("uses_brand_costs").notNull().default(false),
+    note: text("note"),
+    savedBy: actorKind("saved_by").notNull().default("agent"),
+    sharedAt: timestamp("shared_at"),
+    createdAt: created(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("price_plans_owner_idx").on(t.brandId, t.userId, t.updatedAt)],
+);
+
+/**
  * Teammates the owner named to give research its second look. With none named, any teammate who isn't the proposer
  * or the owner can; named reviewers have REVIEW_OPEN_AFTER_HOURS before a request opens to everyone.
  */

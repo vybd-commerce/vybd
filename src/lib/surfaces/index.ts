@@ -9,4 +9,6 @@ export { teamView, teamCardOf, ROLE_NAMES, ROLE_ABOUT } from "./team";
 export { suppliersView, supplierView, supplierCardOf, type SupplierCard } from "./suppliers";
 export { memoryView, memoryNoteView, tasksView, taskCardOf } from "./personal";
 export { ideasView, type IdeasView } from "./brainstorm";
+export { copyView, type CopyView } from "./copy";
+export { pricesView, type PricesView } from "./pricing";
 export { competitorsView, giveSecondLook, researchCardOf, FIELD_NAMES, type ResearchCard } from "./research";

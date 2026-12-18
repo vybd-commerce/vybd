@@ -72,6 +72,8 @@ async function fillBrand(tx: Tx, brandId: string, userId: string) {
   await tx.insert(schema.researchReviewers).values({ brandId, userId, addedBy: userId });
   const [storm] = await tx.insert(schema.brainstorms).values({ brandId, userId, kind: "name", topic: "secret names" }).returning();
   await tx.insert(schema.ideas).values({ brandId, brainstormId: storm.id, userId, text: "secret idea" });
+  await tx.insert(schema.drafts).values({ brandId, userId, channel: "post", body: "secret copy" });
+  await tx.insert(schema.pricePlans).values({ brandId, userId, name: "secret plan", prices: [40], costs: { unitCost: 9 } });
   const [rival] = await tx.insert(schema.competitors).values({ brandId, name: "secret rival", createdBy: userId }).returning();
   await tx
     .insert(schema.competitorFacts)
