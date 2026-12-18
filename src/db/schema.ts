@@ -673,6 +673,60 @@ export const pricePlans = pgTable(
 );
 
 /**
+ * Customer interviews each person's Claude logged with them: who (described, never named), quotes, notes, and what
+ * the interview says about each of the brief's assumptions. Private to the author until shared (RLS, 0029).
+ */
+export const interviews = pgTable(
+  "interviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** A few words about the person, e.g. "candle buyer, 30s, rents". Never a name or contact details. */
+    who: text("who").notNull(),
+    heldOn: date("held_on"),
+    notes: text("notes"),
+    quotes: jsonb("quotes").$type<string[]>().notNull().default([]),
+    findings: jsonb("findings").$type<{ about: "customer" | "problem" | "alternative" | "positioning" | "price" | "channels" | "other"; verdict: "supports" | "contradicts" | "unclear"; evidence: string }[]>().notNull().default([]),
+    savedBy: actorKind("saved_by").notNull().default("agent"),
+    sharedAt: timestamp("shared_at"),
+    createdAt: created(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("interviews_owner_idx").on(t.brandId, t.userId, t.updatedAt)],
+);
+
+/**
+ * Audience personas each person's Claude drew with them, from the brief, interviews and reviews. Every quote was
+ * checked on save: in an interview the author could see, or on the review page it links. Private until shared (0030).
+ */
+export const personas = pgTable(
+  "personas",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    summary: text("summary").notNull(),
+    situation: text("situation"),
+    goals: jsonb("goals").$type<string[]>().notNull().default([]),
+    frustrations: jsonb("frustrations").$type<string[]>().notNull().default([]),
+    buysWhere: text("buys_where"),
+    pays: text("pays"),
+    quotes: jsonb("quotes").$type<{ text: string; source: "interview" | "review"; url?: string; who?: string }[]>().notNull().default([]),
+    savedBy: actorKind("saved_by").notNull().default("agent"),
+    sharedAt: timestamp("shared_at"),
+    createdAt: created(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("personas_owner_idx").on(t.brandId, t.userId, t.updatedAt)],
+);
+
+/**
  * Teammates the owner named to give research its second look. With none named, any teammate who isn't the proposer
  * or the owner can; named reviewers have REVIEW_OPEN_AFTER_HOURS before a request opens to everyone.
  */

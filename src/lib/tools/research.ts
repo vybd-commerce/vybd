@@ -10,7 +10,7 @@ import {
   COMPETITOR_FIELDS,
   DECLINED_CLAIM_DAYS,
   deleteClaims,
-  fetchPage,
+  loadPages,
   getClaims,
   listClaims,
   listCompetitors,
@@ -26,7 +26,6 @@ import {
   storeChecks,
   UNSENT_CLAIM_DAYS,
   type CheckResult,
-  type PageResult,
 } from "@/lib/research";
 
 /**
@@ -163,22 +162,6 @@ export const listResearch = appTool({
     };
   },
 });
-
-/** Loads every distinct link once, at most 8 at a time. */
-async function loadPages(urls: string[]) {
-  const unique = [...new Set(urls)];
-  const pages = new Map<string, PageResult>();
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(8, unique.length) }, async () => {
-      while (next < unique.length) {
-        const url = unique[next++];
-        pages.set(url, await fetchPage(url));
-      }
-    }),
-  );
-  return pages;
-}
 
 type Checked = { claimIds: string[]; results: [string, CheckResult][] };
 

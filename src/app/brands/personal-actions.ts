@@ -140,6 +140,40 @@ export async function draftAction(_: PersonalFormState, form: FormData): Promise
   }
 }
 
+/** The Personas page: share with the team or make private, delete. Each only on the person's own personas. */
+export async function personaAction(_: PersonalFormState, form: FormData): Promise<PersonalFormState> {
+  const ctx = await ctxFor(form, "personas");
+  const key = { idempotencyKey: str(form, "key") || randomUUID() };
+  const personaId = str(form, "personaId");
+  switch (str(form, "op")) {
+    case "share":
+      return result(await runner.run("share_persona", { personaId, shared: true }, ctx, key), () => "Shared with the team.");
+    case "unshare":
+      return result(await runner.run("share_persona", { personaId, shared: false }, ctx, key), () => "Private again.");
+    case "delete":
+      return result(await runner.run("delete_persona", { personaId }, ctx, key), () => "Deleted.");
+    default:
+      return { error: "Unknown change.", notice: null };
+  }
+}
+
+/** The Interviews page: share with the team or make private, delete. Each only on the person's own interviews. */
+export async function interviewAction(_: PersonalFormState, form: FormData): Promise<PersonalFormState> {
+  const ctx = await ctxFor(form, "interviews");
+  const key = { idempotencyKey: str(form, "key") || randomUUID() };
+  const interviewId = str(form, "interviewId");
+  switch (str(form, "op")) {
+    case "share":
+      return result(await runner.run("share_interview", { interviewId, shared: true }, ctx, key), () => "Shared with the team.");
+    case "unshare":
+      return result(await runner.run("share_interview", { interviewId, shared: false }, ctx, key), () => "Private again.");
+    case "delete":
+      return result(await runner.run("delete_interview", { interviewId }, ctx, key), () => "Deleted.");
+    default:
+      return { error: "Unknown change.", notice: null };
+  }
+}
+
 /** The Prices page: share with the team or make private, delete. Each only on the person's own plans. */
 export async function planAction(_: PersonalFormState, form: FormData): Promise<PersonalFormState> {
   const ctx = await ctxFor(form, "prices");

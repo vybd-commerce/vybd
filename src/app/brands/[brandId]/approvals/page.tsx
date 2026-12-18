@@ -254,7 +254,25 @@ function KnowledgeChange({ card, pickFor }: { card: KnowledgeCard; pickFor?: str
               <span className="sr-only">New item: </span>
               {it.title}
             </p>
-            <p className="mt-1 line-clamp-6 whitespace-pre-line text-[14px] text-ink-2">{it.text}</p>
+            {it.fullText ? (
+              <div className="group/text">
+                <p className="mt-1 line-clamp-6 whitespace-pre-line text-[14px] text-ink-2 group-has-[details[open]]/text:hidden">{it.text}</p>
+                <details className="group">
+                  <summary className="mt-1 cursor-pointer list-none text-[13px] font-medium text-ink underline decoration-line underline-offset-2 hover:decoration-ink [&::-webkit-details-marker]:hidden">
+                    <span className="group-open:hidden">Show all</span>
+                    <span className="hidden group-open:inline">Show less</span>
+                  </summary>
+                  <p className="mt-1 max-h-[60vh] overflow-y-auto whitespace-pre-line rounded-lg bg-subtle px-3 py-2 text-[14px] text-ink-2">{it.fullText}</p>
+                  {it.chars > it.fullText.length && (
+                    <p className="mt-1 text-[12px] text-ink-3">
+                      Showing the first {it.fullText.length.toLocaleString("en-US")} of {it.chars.toLocaleString("en-US")} characters. The rest is on the item&rsquo;s page once it&rsquo;s added.
+                    </p>
+                  )}
+                </details>
+              </div>
+            ) : (
+              <p className="mt-1 whitespace-pre-line text-[14px] text-ink-2">{it.text}</p>
+            )}
             <p className="mt-1.5 text-[12px] text-ink-3">
               {it.visibility}
               {it.uploaded ? ` · uploaded file ${it.origin ?? ""}, ${it.chars.toLocaleString("en-US")} characters of text` : it.origin && ` · from ${it.origin}`}

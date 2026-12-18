@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { draftAction, ideasAction, planAction, type PersonalFormState } from "@/app/brands/personal-actions";
+import { draftAction, ideasAction, interviewAction, personaAction, planAction, type PersonalFormState } from "@/app/brands/personal-actions";
 
 const ghost = "press h-9 shrink-0 rounded-full border border-line px-4 text-[14px] font-medium text-ink hover:border-ink-3 disabled:opacity-50";
 const quiet = "press h-9 shrink-0 rounded-full px-3 text-[14px] font-medium text-ink-2 hover:bg-subtle hover:text-ink disabled:opacity-50";
@@ -59,7 +59,15 @@ export function PlanActions({ brandId, planId, shared, canShare }: { brandId: st
   return <ShareDeleteActions brandId={brandId} idName="planId" id={planId} shared={shared} what="price plan" canShare={canShare} />;
 }
 
-const ACTIONS = { brainstormId: ideasAction, draftId: draftAction, planId: planAction };
+export function InterviewActions({ brandId, interviewId, shared }: { brandId: string; interviewId: string; shared: boolean }) {
+  return <ShareDeleteActions brandId={brandId} idName="interviewId" id={interviewId} shared={shared} what="interview" />;
+}
+
+export function PersonaActions({ brandId, personaId, shared }: { brandId: string; personaId: string; shared: boolean }) {
+  return <ShareDeleteActions brandId={brandId} idName="personaId" id={personaId} shared={shared} what="persona" />;
+}
+
+const ACTIONS = { brainstormId: ideasAction, draftId: draftAction, planId: planAction, interviewId: interviewAction, personaId: personaAction };
 
 function ShareDeleteActions({
   brandId,

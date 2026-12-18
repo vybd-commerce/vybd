@@ -2,6 +2,8 @@ import { DBOS } from "@dbos-inc/dbos-sdk";
 import { sweepStagedFiles } from "@/lib/knowledge";
 import { sweepIdeas } from "@/lib/brainstorm";
 import { sweepDrafts } from "@/lib/copy";
+import { sweepInterviews } from "@/lib/interviews";
+import { sweepPersonas } from "@/lib/personas";
 import { sweepPricePlans } from "@/lib/pricing";
 import { sweepResearchClaims } from "@/lib/research";
 import { remindOwners } from "@/lib/policy";
@@ -38,6 +40,10 @@ export function registerWorkflows(engine: Engine, runtime: { readyToResume(): Pr
       await DBOS.runStep(() => sweepDrafts(new Date()).then((r) => r.length), { name: "drafts" });
       // Unshared price plans untouched for 60 days.
       await DBOS.runStep(() => sweepPricePlans(new Date()).then((r) => r.length), { name: "price-plans" });
+      // Unshared customer interviews untouched for 60 days.
+      await DBOS.runStep(() => sweepInterviews(new Date()).then((r) => r.length), { name: "interviews" });
+      // Unshared personas untouched for 60 days.
+      await DBOS.runStep(() => sweepPersonas(new Date()).then((r) => r.length), { name: "personas" });
     },
     { name: "approvalSweep" },
   );

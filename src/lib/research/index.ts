@@ -18,6 +18,7 @@ export {
 } from "./checks";
 export { fetchPage, htmlToText, isPrivateAddress, type PageResult } from "./fetch-page";
 export { METHODS } from "./method";
+export { loadPages, sourceProblem } from "./sources";
 export {
   addFact,
   brainFactsFor,

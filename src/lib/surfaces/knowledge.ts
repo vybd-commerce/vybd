@@ -95,6 +95,8 @@ export type KnowledgeCard =
       items: {
         title: string;
         text: string;
+        /** The whole text (up to FULL_TEXT_CHARS) when the excerpt cuts it short, for "Show all" on the card. */
+        fullText: string | null;
         origin: string | null;
         visibility: string;
         uploaded: boolean;
@@ -115,18 +117,23 @@ export type KnowledgeCard =
   | { kind: "delete"; title: string; excerpt: string | null }
   | { kind: "missing" };
 
+/** How much of a long item an approval card can show in full; past this, the owner reads it after approving. */
+export const FULL_TEXT_CHARS = 20_000;
+const fullOf = (t: string) => (t.length > 600 || t.split("\n").length > 6 ? t.slice(0, FULL_TEXT_CHARS) : null);
 const excerpt = (t: string, n = 600) => (t.length > n ? `${t.slice(0, n).trimEnd()}…` : t);
 const vis = (v: unknown) => VISIBILITY_LABELS[(v as ItemVisibility) ?? "brand"] ?? String(v);
 
 /** What a knowledge request would do, in words, for its approval card. Built from the structured input. */
 export async function knowledgeCardOf(tx: Tx, ctx: Ctx, i: Pick<ApprovalItem, "tool" | "input">): Promise<KnowledgeCard | null> {
   const input = i.input as Record<string, unknown>;
-  if (i.tool === "add_knowledge" || i.tool === "promote_memory") {
-    // Sharing a private note is adding one item, shown exactly as it will read in the brand's knowledge.
+  if (i.tool === "add_knowledge" || i.tool === "promote_memory" || i.tool === "save_snapshot") {
+    // Sharing a private note or a market snapshot is adding one item, shown exactly as it will read in the knowledge.
     const items = (
       i.tool === "promote_memory"
         ? [{ title: input.title, text: input.text, visibility: input.visibility, origin: "a private note" }]
-        : Array.isArray(input.items)
+        : i.tool === "save_snapshot"
+          ? [{ ...(input.item as Record<string, unknown>), visibility: "brand" }]
+          : Array.isArray(input.items)
           ? input.items
           : []
     ) as Record<string, unknown>[];
@@ -137,6 +144,7 @@ export async function knowledgeCardOf(tx: Tx, ctx: Ctx, i: Pick<ApprovalItem, "t
         items.map(async (it) => ({
           title: String(it.title ?? ""),
           text: excerpt(String(it.text ?? "")),
+          fullText: fullOf(String(it.text ?? "")),
           origin: typeof it.origin === "string" && it.origin.trim() ? it.origin : null,
           visibility: vis(it.visibility),
           uploaded: typeof it.fileId === "string",

@@ -11,4 +11,6 @@ export { memoryView, memoryNoteView, tasksView, taskCardOf } from "./personal";
 export { ideasView, type IdeasView } from "./brainstorm";
 export { copyView, type CopyView } from "./copy";
 export { pricesView, type PricesView } from "./pricing";
+export { interviewsView, type InterviewsView } from "./interviews";
+export { personasView, type PersonasView } from "./personas";
 export { competitorsView, giveSecondLook, researchCardOf, FIELD_NAMES, type ResearchCard } from "./research";

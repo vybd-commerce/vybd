@@ -304,7 +304,7 @@ describe("reviewers named by the owner", () => {
   };
 
   it("only the owner, on the web, can name them, and only teammates who aren't the owner", async () => {
-    samId = (await withBrand({ brandId, userId: ownerId }, (tx) => tx.select().from(schema.users).where(eq(schema.users.name, "Sam"))))[0].id;
+    samId = (await withBrand({ brandId, userId: ownerId }, (tx) => tx.select().from(schema.users).where(eq(schema.users.email, `r-sam-${tag}@test.dev`))))[0].id;
     const tomId = await user(`r-tom-${tag}@test.dev`, "Tom");
     await withBrand({ brandId, userId: ownerId }, (tx) => tx.insert(schema.members).values({ brandId, userId: tomId, role: "member" }));
     tom = personCtx({ brandId, userId: tomId, role: "member", surface: "web" });

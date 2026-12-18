@@ -5,8 +5,8 @@ import { DraftActions } from "@/components/workspace/own-work";
 import { requirePrincipal } from "@/lib/session";
 import { copyView, memberCtx, type CopyView } from "@/lib/surfaces";
 
-const CHANNEL_NAMES: Record<string, string> = { ad: "Ad", post: "Post", email: "Email", landing: "Landing page", other: "Copy" };
-const TITLE_NAMES: Record<string, string> = { email: "Subject", ad: "Headline", landing: "Headline" };
+const CHANNEL_NAMES: Record<string, string> = { ad: "Ad", post: "Post", email: "Email", landing: "Landing page", rfq: "Request for quote", other: "Copy" };
+const TITLE_NAMES: Record<string, string> = { email: "Subject", rfq: "Subject", ad: "Headline", landing: "Headline" };
 
 type Draft = CopyView["mine"][number];
 
@@ -22,7 +22,7 @@ export default async function CopyPage({ params }: PageProps<"/brands/[brandId]/
       <div className="mx-auto w-full max-w-[760px] px-4 py-8 md:px-8 md:py-12">
         <h1 className="font-display text-[34px] leading-[1.1] tracking-[-0.015em] text-ink">Copy</h1>
         <p className="mt-2 max-w-[560px] text-ink-2">
-          Ads, posts, emails and landing text your Claude wrote with you. Each is checked against the brand&rsquo;s rules every time it&rsquo;s shown: banned words, prices, offers and length. Tone is
+          Ads, posts, emails, landing text and requests for quote your Claude wrote with you. Each is checked against the brand&rsquo;s rules every time it&rsquo;s shown: banned words, prices, offers and length. Tone is
           Claude&rsquo;s judgement against the brand&rsquo;s voice. Yours are private, the owner included, until you share one with the team.
         </p>
 

@@ -6,7 +6,8 @@ import { bannedWordsIn } from "@/lib/policy";
  * against the voice rules, never here. Pure, so it's tested without a database.
  */
 
-export const COPY_CHANNELS = ["ad", "post", "email", "landing", "other"] as const;
+/** rfq: a request for quote to a supplier (draft_rfq). It talks costs, not selling prices, so prices aren't checked. */
+export const COPY_CHANNELS = ["ad", "post", "email", "landing", "rfq", "other"] as const;
 export type CopyChannel = (typeof COPY_CHANNELS)[number];
 
 /** Unshared drafts nobody has touched are deleted this long after their last change. */
@@ -18,6 +19,7 @@ export const LIMITS: Record<CopyChannel, { title?: number; body?: number; titleN
   post: { body: 2200, titleName: "title" },
   email: { title: 60, titleName: "subject line" },
   landing: { title: 70, titleName: "headline" },
+  rfq: { title: 90, titleName: "subject line" },
   other: { titleName: "title" },
 };
 
@@ -62,12 +64,13 @@ export function checkCopy(channel: CopyChannel, copy: { title?: string | null; b
   if (suppliers.length) problems.push(`Names ${suppliers.join(", ")}, a supplier the brand has ruled out`);
 
   const known = new Set(rules.productPrices);
-  for (const cents of [...new Set(pricesIn(text))]) {
+  const sellingCopy = channel !== "rfq";
+  for (const cents of sellingCopy ? [...new Set(pricesIn(text))] : []) {
     if (rules.minCents != null && cents < rules.minCents) problems.push(`Says ${money(cents)}, under the brand's ${money(rules.minCents)} price floor`);
     else if (known.size && !known.has(cents)) flags.push(`${money(cents)} doesn't match any product's price`);
   }
 
-  const offer = text.match(OFFER);
+  const offer = sellingCopy && text.match(OFFER);
   if (offer) flags.push(`Makes an offer ("${offer[0]}"): make sure it's real and running`);
 
   const limit = LIMITS[channel];

@@ -48,6 +48,7 @@ describe("listing", () => {
     const read = await connect(ownerId, ["brand:read"]);
     expect((await read.listTools()).tools.map((t) => t.name).sort()).toEqual([
       "check_voice",
+      "compare_suppliers",
       "find_products",
       "find_suppliers",
       "get_belief",
@@ -57,9 +58,11 @@ describe("listing", () => {
       "get_product",
       "get_supplier",
       "get_task",
+      "interview_guide",
       "list_beliefs",
       "list_brands",
       "list_drafts",
+      "list_insights",
       "list_knowledge",
       "list_price_plans",
       "list_research",
@@ -70,7 +73,10 @@ describe("listing", () => {
       "recall",
       "search_knowledge",
       "start_brainstorm",
+      "start_market_snapshot",
+      "start_personas",
       "start_research",
+      "start_supplier_search",
     ]);
     const write = await connect(ownerId, ["brand:read", "brand:write"]);
     const tools = (await write.listTools()).tools;
