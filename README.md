@@ -21,8 +21,9 @@ Phase 1 is the pilot: a three-person team on a sample brand runs Shape and Valid
 | Team: roles, invites by email, role changes, removal | **built** |
 | Claude over MCP: reads the brain, proposes changes as requests to the owner | **built** |
 | Private memory per person, tasks and handing work on (web pages and MCP tools for each person's Claude) | **built** |
-| Validate: drafts checked against voice rules, landing page with waitlist and Stripe deposits, the stage path on the brand home | next |
-| Validate: market snapshot and competitor scan (need paid model calls; until then a founder's own Claude runs them over MCP and saves the results) | planned |
+| Tools for each person's Claude (MCP): competitor research with source checks, brainstorm, copywriter, pricing, supplier sourcing, customer interviews, personas, market snapshot | **built** |
+| Validate: landing page with waitlist and Stripe deposits, the stage path on the brand home | next |
+| More Claude tools: a validation scorecard and a launch planner | later |
 | Operator jobs: replace the stand-in job system with real ones | planned |
 | After the pilot: Shopify, Slack and Teams, Google Drive and Notion, gigs through vybd-work, seats and credits billing | later |
 
@@ -84,7 +85,12 @@ Search is Postgres full-text search: on 10,000 items, p95 is about 40 ms for a w
 
 - **Node.js 24** (see `.nvmrc`). Node 22 also works and is what CI uses; **Node 20 won't run** (pnpm refuses it). With nvm: `nvm install && nvm use`. With Homebrew: `brew install node@24`, then put it first on your `PATH`.
 - **pnpm 10.** Run `corepack enable` once and the right version is used automatically.
-- **Docker** (Docker Desktop on a Mac), running.
+- **Docker**, running. It runs the database (and Langfuse, if you want it). On a Mac:
+  1. Install Docker Desktop: `brew install --cask docker`, or download it from [docker.com](https://www.docker.com/products/docker-desktop/).
+  2. Open Docker Desktop once and accept its terms. Leave it running: the whale icon in the menu bar means it's ready.
+  3. Check: `docker info` prints details instead of "Cannot connect to the Docker daemon".
+
+  On Linux, install Docker Engine and the Compose plugin; on Windows, Docker Desktop with WSL 2.
 - **No API keys and no paid services.** Everything below runs locally for free.
 
 ### 1. Install
@@ -185,7 +191,12 @@ The MCP server is at `<APP_URL>/api/mcp` and uses OAuth: on first use, Claude op
   claude mcp add --transport http agent-vybd http://localhost:3000/api/mcp
   ```
   Then run `/mcp` inside Claude Code to sign in. *(This setup hasn't been tried with Claude Code yet. If it fails, use the script below to check the server, and tell the team.)*
-- **Claude Desktop or claude.ai:** they connect from the internet, so they need a public URL. Run a tunnel (for example Cloudflare Tunnel), set `APP_URL` in `.env.local` to the tunnel's address, restart `pnpm dev`, then add `https://<tunnel>/api/mcp` under Settings → Connectors.
+- **Claude Desktop, on the same computer (no tunnel needed):** add the server to Claude Desktop's config file, `~/Library/Application Support/Claude/claude_desktop_config.json` on a Mac (make a copy first), inside `"mcpServers"`:
+  ```json
+  "agent-vybd": { "command": "npx", "args": ["-y", "mcp-remote", "http://localhost:3000/api/mcp"] }
+  ```
+  Quit Claude Desktop fully and open it again, with `pnpm dev` running. The first time, a browser page opens on `localhost:3000` to sign in and choose what Claude may do: that's expected. `mcp-remote` is a small bridge that lets Claude Desktop reach a local server; it needs Node on your `PATH`.
+- **claude.ai, or Claude Desktop through Connectors:** they connect from the internet, so they need a public URL. Run a tunnel (for example Cloudflare Tunnel), set `APP_URL` in `.env.local` to the tunnel's address, restart `pnpm dev`, then add `https://<tunnel>/api/mcp` under Settings → Connectors.
 - **Without any Claude app:** `pnpm try:mcp start` acts like an MCP client over HTTP (OAuth sign-in, read the brief, propose an edit). It prints a URL to open; after signing in, run `pnpm try:mcp finish "<URL the browser ended on>"`.
 
 ---
@@ -351,17 +362,21 @@ None of these are needed to run or develop the app.
 
 ### Tracing with Langfuse
 
+[Langfuse](https://langfuse.com) is an open-source tracing tool. With it on, every tool call (from the web pages and from anyone's Claude over MCP) shows up as a trace: which tool, who called it and from where, how long it took, its outcome (done, waiting for approval, blocked, failed) and any error. Use it to see why a call from Claude was slow or failed. Nothing is needed to run the app; it's for debugging. It runs locally in Docker (its own containers, separate from the app's database) and nothing leaves your computer.
+
 ```bash
 pnpm langfuse:up    # http://localhost:3100 — sign in as dev@agent-vybd.local / agent-vybd-local
 ```
 
-Set `LANGFUSE_BASE_URL=http://localhost:3100` in `.env.local` (the keys already in `.env.example` match this local instance). `pnpm langfuse:down` stops it.
+Set `LANGFUSE_BASE_URL=http://localhost:3100` in `.env.local` (the keys already in `.env.example` match this local instance), then restart `pnpm dev` (and `pnpm worker`, which traces too). Open http://localhost:3100 → Traces. `pnpm langfuse:down` stops it; leave `LANGFUSE_BASE_URL` empty to switch tracing off.
 
 ---
 
 ## Troubleshooting
 
 - **`pnpm install` says the Node version is wrong:** you're on Node 20 or older. Switch to 24 (`nvm use`).
+- **`pnpm` fails with `Cannot find module …/corepack/…/pnpm/12.x…` (or any `MODULE_NOT_FOUND` from corepack):** you ran `pnpm` outside the `agent-vybd` folder, so corepack picked another (broken) cached pnpm. `cd` into `agent-vybd` and run it again: the project pins pnpm 10. To clear the broken copy, delete `~/.cache/node/corepack`.
+- **`Cannot connect to the Docker daemon`:** Docker Desktop isn't running. Open it, wait for the whale icon, then run the command again.
 - **Port 5434 is in use:** another container or Postgres has it. Stop it, or change the port in `docker-compose.yml` and in the four database URLs in `.env.local`.
 - **Sign-in link doesn't work:** open it in the same browser, within an hour, and check that `AUTH_SECRET` is set.
 - **A page shows no data, or a query returns nothing:** brand data is only visible inside `withBrand()` (row-level security). A raw query as the app role sees nothing.
