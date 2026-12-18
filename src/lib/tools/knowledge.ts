@@ -195,7 +195,8 @@ export const addKnowledge = appTool({
     "Add one or more items to the brand's knowledge, each with where it came from. Send several related items in one call: " +
     "they go to the owner as a single request. Search first so you don't add something the brand already knows; to change " +
     "an existing item use update_knowledge_item. If a new item supersedes an old one (a new price list), pass replaces " +
-    "with the old item's id. Unless the owner adds it themselves, this waits for the owner's approval: " +
+    "with the old item's id. Web research on competitors or the market goes through start_research or " +
+    "start_market_snapshot instead, which check every source. Unless the owner adds it themselves, this waits for the owner's approval: " +
     "if it does, say so and stop; don't retry.",
   input: z.object({
     items: z.array(newItem).min(1).max(20),

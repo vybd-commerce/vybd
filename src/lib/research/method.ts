@@ -18,7 +18,11 @@ export const METHODS: Record<ResearchKind, string> = {
       "anything surprising) and ask before saving: save_research only what they say yes to.",
     "Then: check_research (our server checks each quote is on its page) → fix or drop what fails → propose_to_brain with " +
       "the claims that passed (the owner approves each; prices, single-source claims and clashes with the brain are " +
-      "marked for a closer look). Tell the person what passed.",
+      "marked for a closer look). Tell the person what passed. Keep two kinds of failure apart: a site that blocks our " +
+      "checker says nothing about the claim, so look for another page with the same fact; a quote that isn't on its page, " +
+      "or a page that's gone, means the claim isn't supported.",
+    "These tools are the only way competitor facts reach the brand's Competitors records. Don't put web research in " +
+      "add_knowledge: nothing there is checked.",
     "At the end, offer to remember one short milestone note (what was found, the main gap, what's next) instead of " +
       `saving many small notes. Saved claims not sent to the owner are deleted after ${UNSENT_CLAIM_DAYS} days; ones the owner doesn't ` +
       `accept, after ${DECLINED_CLAIM_DAYS}.`,

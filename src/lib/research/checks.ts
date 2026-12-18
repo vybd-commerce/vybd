@@ -119,7 +119,9 @@ export function checkClaims(claims: ClaimToCheck[], pages: Map<string, PageResul
     else if (!c.quote?.trim()) problems.push("No quote: add the exact words on the page that support it.");
     else {
       const page = pages.get(c.sourceUrl);
-      if (!page?.ok) problems.push(`Couldn't check the source: ${page?.reason ?? "the page wasn't loaded"}. Use another page that says it.`);
+      if (page && !page.ok && page.blocked)
+        problems.push(`Couldn't check it: ${page.reason}. The claim may well be right: find another page that says it (the brand's own site, another store, press).`);
+      else if (!page?.ok) problems.push(`Couldn't check the source: ${page?.reason ?? "the page wasn't loaded"}. Check the link, or use another page that says it.`);
       else if (!found) problems.push("The quote isn't on the page. Copy the words exactly as the page shows them.");
     }
 

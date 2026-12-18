@@ -97,6 +97,14 @@ describe("market snapshot tools", () => {
     expect(card).toMatchObject({ kind: "add", items: [{ title: "Market snapshot: US soy candles", checkBy: expect.any(String) }] });
     const [it] = (card as { items: { text: string; fullText: string | null }[] }).items;
     expect(it.fullText).toContain("[2] press.example: https://press.example/soy");
+    expect(card).toMatchObject({ items: [{ unchecked: false }] });
+
+    // The same facts sent as plain knowledge were never checked: the owner's card says so.
+    const plain = (text: string, origin?: string) =>
+      withBrand({ brandId, userId: ownerId }, (tx) => knowledgeCardOf(tx, owner, { tool: "add_knowledge", input: { items: [{ title: "Candle prices", text, origin }] } }));
+    expect(await plain("Boy Smells: $48", "https://boysmells.example/holiday")).toMatchObject({ items: [{ unchecked: true }] });
+    expect(await plain("Otherland is $20 (see www.otherland.example)")).toMatchObject({ items: [{ unchecked: true }] });
+    expect(await plain("Our supplier call notes", "Maya, 12 Dec")).toMatchObject({ items: [{ unchecked: false }] });
     const decided = await approvals.decide(approvalId, "approved", owner);
     expect(decided).toMatchObject({ decision: "approved", outcome: { status: "done", output: { title: "Market snapshot: US soy candles" } } });
     const [item] = await withBrand({ brandId, userId: ownerId }, (tx) => tx.select().from(schema.knowledgeItems).where(eq(schema.knowledgeItems.brandId, brandId)));

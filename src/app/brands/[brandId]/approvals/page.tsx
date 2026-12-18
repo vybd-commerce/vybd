@@ -284,6 +284,12 @@ function KnowledgeChange({ card, pickFor }: { card: KnowledgeCard; pickFor?: str
                 {it.checkBy && <>Check again by {it.checkBy}.</>}
               </p>
             )}
+            {it.unchecked && (
+              <p className="mt-1.5 rounded-lg bg-danger-soft px-3 py-2 text-[13px] text-ink">
+                <span className="font-medium">Sources not checked.</span> This cites web pages Vybd didn&rsquo;t load, so its facts and prices may be wrong or
+                out of date. For competitor facts and market figures, ask Claude to use its research or market snapshot tools, which check every quote.
+              </p>
+            )}
             {it.similar.length > 0 && (
               <p className="mt-1.5 rounded-lg bg-subtle px-3 py-2 text-[13px] text-ink-2">
                 Already in the brain with a similar title: {it.similar.map((x) => `“${x.title}”`).join(", ")}. If this one supersedes it, approve, then

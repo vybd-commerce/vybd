@@ -24,7 +24,7 @@ export async function loadPages(urls: string[]) {
 export function sourceProblem(s: { url: string; quote: string; claim?: string }, pages: Map<string, PageResult>): string | null {
   const page = pages.get(s.url);
   if (!page) return "the page wasn't loaded";
-  if (!page.ok) return page.reason;
+  if (!page.ok) return page.blocked ? `${page.reason}; the quote may be right, so cite another page that says it` : page.reason;
   if (!quoteOnPage(page.text, s.quote)) return "the quote isn't on the page";
   if (s.claim) {
     const inQuote = new Set(numbersOf(s.quote));

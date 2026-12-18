@@ -100,6 +100,8 @@ export type KnowledgeCard =
         origin: string | null;
         visibility: string;
         uploaded: boolean;
+        /** It cites web pages Vybd never loaded: only add_knowledge, where nothing is checked (unlike research and snapshots). */
+        unchecked: boolean;
         chars: number;
         /** The title of the item it replaces ("an item that no longer exists" if gone). */
         replaces: string | null;
@@ -116,6 +118,8 @@ export type KnowledgeCard =
     }
   | { kind: "delete"; title: string; excerpt: string | null }
   | { kind: "missing" };
+
+const WEB_LINK = /\bhttps?:\/\/|\bwww\.[a-z0-9-]+\.[a-z]/i;
 
 /** How much of a long item an approval card can show in full; past this, the owner reads it after approving. */
 export const FULL_TEXT_CHARS = 20_000;
@@ -148,6 +152,7 @@ export async function knowledgeCardOf(tx: Tx, ctx: Ctx, i: Pick<ApprovalItem, "t
           origin: typeof it.origin === "string" && it.origin.trim() ? it.origin : null,
           visibility: vis(it.visibility),
           uploaded: typeof it.fileId === "string",
+          unchecked: i.tool === "add_knowledge" && WEB_LINK.test(`${it.origin ?? ""}\n${it.text ?? ""}`),
           chars: String(it.text ?? "").length,
           replaces: typeof it.replaces === "string" ? (replaced.get(it.replaces) ?? "an item that no longer exists") : null,
           checkBy: typeof it.checkBy === "string" ? it.checkBy : null,

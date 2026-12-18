@@ -76,7 +76,8 @@ describe("checks (no database)", () => {
     const pages = new Map<string, PageResult>([
       ["https://a.example/p", { ok: true, url: "", text: "The 8 oz candle costs $36." }],
       ["https://b.example/p", { ok: true, url: "", text: "Their 8 oz candle costs $36 on Amazon." }],
-      ["https://c.example/p", { ok: false, url: "", reason: "the site refused to show the page to our checker (403)" }],
+      ["https://c.example/p", { ok: false, url: "", reason: "the site blocks our checker (403)", blocked: true }],
+      ["https://d.example/gone", { ok: false, url: "", reason: "the page wasn't found (404)" }],
     ]);
     const base = { subject: "Boy Smells", sourceDate: null };
     const results = checkClaims(
@@ -84,6 +85,7 @@ describe("checks (no database)", () => {
         { ...base, id: "1", field: "price", claim: "8 oz candle: $36", sourceUrl: "https://a.example/p", quote: "8 oz candle costs $36" },
         { ...base, id: "2", field: "price", claim: "8 oz candle is $36", sourceUrl: "https://b.example/p", quote: "8 oz candle costs $36" },
         { ...base, id: "3", field: "positioning", claim: "Gender-neutral", sourceUrl: "https://c.example/p", quote: "for everyone" },
+        { ...base, id: "3b", field: "positioning", claim: "Hand poured", sourceUrl: "https://d.example/gone", quote: "hand poured" },
         { ...base, id: "4", field: "positioning", claim: "Made in LA", sourceUrl: null, quote: null },
         { ...base, id: "5", field: "price", claim: "8 oz candle: $36", sourceUrl: "https://a.example/p", quote: "8 oz candle costs $36", sourceDate: "2020-01-01" },
         { ...base, id: "6", field: "channel", claim: "Sells on Amazon", sourceUrl: "https://b.example/p", quote: "on Amazon" },
@@ -95,7 +97,9 @@ describe("checks (no database)", () => {
       ],
     );
     expect(results.get("1")).toMatchObject({ passed: true, quoteFound: true, sources: 2, needsSecondLook: true, clashesWith: ["8 oz candle: $32"] });
-    expect(results.get("3")!.problems[0]).toMatch(/Couldn't check the source.*403/);
+    // A site that blocks the checker says nothing about the claim; a missing page does.
+    expect(results.get("3")!.problems[0]).toMatch(/^Couldn't check it: the site blocks our checker \(403\)\. The claim may well be right/);
+    expect(results.get("3b")!.problems[0]).toMatch(/^Couldn't check the source: the page wasn't found \(404\)\. Check the link/);
     expect(results.get("4")!.problems[0]).toMatch(/No source link/);
     expect(results.get("5")!.problems.join()).toMatch(/Out of date/);
     expect(results.get("6")!.problems.join()).toMatch(/Already in the brain/);

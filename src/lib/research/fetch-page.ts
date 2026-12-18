@@ -12,7 +12,8 @@ import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
  * 2 MB per page, HTML and plain text only. The text is only compared with quotes; it is never shown to a model.
  */
 
-export type PageResult = { ok: true; url: string; text: string } | { ok: false; url: string; reason: string };
+/** blocked: the site refused our checker (it blocks automated visits), which says nothing about whether the claim is right. */
+export type PageResult = { ok: true; url: string; text: string } | { ok: false; url: string; reason: string; blocked?: boolean };
 
 const TIMEOUT_MS = 5_000;
 const MAX_BYTES = 2_000_000;
@@ -126,7 +127,7 @@ export async function fetchPage(raw: string): Promise<PageResult> {
         url = new URL(res.location, url);
         continue;
       }
-      if (res.status === 401 || res.status === 403 || res.status === 429) return { ok: false, url: raw, reason: `the site refused to show the page to our checker (${res.status})` };
+      if (res.status === 401 || res.status === 403 || res.status === 429) return { ok: false, url: raw, reason: `the site blocks our checker (${res.status})`, blocked: true };
       if (res.status >= 400) return { ok: false, url: raw, reason: `the page wasn't found (${res.status})` };
       if (res.type && !/text\/html|text\/plain|application\/xhtml/i.test(res.type)) return { ok: false, url: raw, reason: "the link isn't a web page (only HTML and text can be checked)" };
       return { ok: true, url: url.toString(), text: /html/i.test(res.type) || /<html|<body|<p[\s>]/i.test(res.body) ? htmlToText(res.body) : res.body };
