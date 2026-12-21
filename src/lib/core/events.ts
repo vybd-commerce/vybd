@@ -1,6 +1,6 @@
 import "server-only";
 import { sql as dsql } from "drizzle-orm";
-import { sql, type Tx } from "@/db";
+import { listenSql, type Tx } from "@/db";
 import type { DomainEvent } from "@/lib/contracts";
 
 /**
@@ -23,7 +23,7 @@ let listening: Promise<unknown> | null = null;
 /** Subscribe to one brand's events. One LISTEN connection per process serves every subscriber. */
 export function subscribe(brandId: string, onEvent: Listener): () => void {
   if (!listening) {
-    listening = sql.listen(EVENTS_CHANNEL, (raw) => {
+    listening = listenSql.listen(EVENTS_CHANNEL, (raw) => {
       let e: DomainEvent;
       try {
         e = JSON.parse(raw);

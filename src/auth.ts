@@ -1,13 +1,14 @@
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
 import { eq } from "drizzle-orm";
+import { cookies, headers } from "next/headers";
 import NextAuth from "next-auth";
 import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
 import Resend from "next-auth/providers/resend";
 import type { Provider } from "next-auth/providers";
 import { db, schema } from "@/db";
-
-// Ported from vybd-agent without the private-beta gate and referral tracking.
+import { rateLimit, trustedClientIp } from "@/lib/core";
+import { INVITE_COOKIE, canSignIn, joinWaitlist } from "@/lib/identity";
 
 function operatorEmails() {
   return (process.env.OPERATOR_EMAILS ?? "")
@@ -52,8 +53,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "database" },
   pages: { signIn: "/login", verifyRequest: "/login?sent=1", error: "/login" },
   callbacks: {
-    signIn({ user }) {
-      return Boolean(user.email);
+    // Private beta gate. Runs when a magic link is requested, when it is opened, and on Google and GitHub callbacks.
+    async signIn({ user }) {
+      if (!user.email) return false;
+      const jar = await cookies().catch(() => null);
+      if (await canSignIn(user.email, jar?.get(INVITE_COOKIE)?.value)) return true;
+      const ip = trustedClientIp(await headers().catch(() => new Headers())) ?? "unknown";
+      if ((await rateLimit(`waitlist:${ip}`, 10, 3600)).ok) await joinWaitlist(user.email, user.name);
+      return "/login?waitlist=1";
     },
     session({ session, user }) {
       session.user.id = user.id;

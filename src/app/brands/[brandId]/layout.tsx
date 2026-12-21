@@ -41,6 +41,7 @@ export default async function BrandLayout({ children, params }: LayoutProps<"/br
               <p className="truncate text-[13px] font-medium text-ink">{shell.me.name || shell.me.email}</p>
               <p className="text-[12px] capitalize text-ink-3">{shell.me.role}</p>
             </div>
+            <Link href="/settings" className="press rounded-md px-2 py-1 text-[12px] text-ink-2 hover:bg-selected hover:text-ink">Settings</Link>
             <form action={signOutAction}>
               <button className="press rounded-md px-2 py-1 text-[12px] text-ink-2 hover:bg-selected hover:text-ink">Sign out</button>
             </form>

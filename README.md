@@ -173,6 +173,7 @@ Sign in as Maya (owner) in one browser and Leo (member) in another (or a private
 | **Activity** | Who did what, live. Owner and admins only. |
 | **Tasks** | Your task list and the tasks you gave others. Only the two people on a task see it. You can hand on part of a task, at most 3 times down the line. Giving someone a task follows the owner's setting; from Claude it asks the owner first. |
 | **My memory** | Your private notes in the brand. Nobody else can read them, the owner included (enforced by row-level security). "Share with the brand" turns a note into a knowledge item, which the owner approves. |
+| **Settings** | The AI apps you connected over MCP: what each may do, when it was last used, and a button to cut it off. Yours only, across all your brands. |
 | **Team** | Who's in the brand. The owner invites by email, changes roles and removes people; admins invite and remove members. Invite links are printed in the dev terminal like sign-in links (`[mail] To …`). |
 
 Things worth trying:
@@ -360,6 +361,8 @@ None of these are needed to run or develop the app.
 | --- | --- | --- |
 | Real sign-in and invite emails | `AUTH_RESEND_KEY`, `AUTH_EMAIL_FROM` ([Resend](https://resend.com)) | links are printed in the dev terminal |
 | Google / GitHub sign-in | `AUTH_GOOGLE_ID`/`_SECRET`, `AUTH_GITHUB_ID`/`_SECRET` | magic-link email only |
+| Private beta gate | `BETA_GATE` (empty = on), `BETA_ALLOWLIST=a@x.com,@y.com` | `.env.example` turns it off for local work. With it on, strangers join a waitlist that operators approve at `/ops/waitlist` |
+| Pooled Postgres such as Neon | `DATABASE_URL_DIRECT`, `DB_POOL_MAX` | everything uses `DATABASE_URL` |
 | Operator accounts (Vybd staff) | `OPERATOR_EMAILS=a@x.com,b@y.com` | nobody is an operator |
 | Where uploads are stored | `UPLOAD_DIR` | `.data/uploads` in the repo folder |
 | Anthropic model (**paid**) | `ANTHROPIC_API_KEY`, `AGENT_MODEL` | only the switched-off chat and paid evals use it; `AGENT_MODEL=fake` gives a free scripted model |

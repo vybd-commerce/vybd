@@ -1059,7 +1059,7 @@ export const oauthCodes = pgTable("oauth_codes", {
   scope: text("scope"),
   resource: text("resource"),
   expiresAt: timestamp("expires_at").notNull(),
-});
+}, (t) => [index("oauth_codes_user_client_idx").on(t.userId, t.clientId)]);
 
 export const oauthTokens = pgTable("oauth_tokens", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -1075,6 +1075,21 @@ export const oauthTokens = pgTable("oauth_tokens", {
   expiresAt: timestamp("expires_at").notNull(),
   revokedAt: timestamp("revoked_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  /** When the person first connected this client; kept when a refresh replaces the token. */
+  connectedAt: timestamp("connected_at").notNull().defaultNow(),
+  /** The last MCP call, to the minute. */
+  lastUsedAt: timestamp("last_used_at"),
+}, (t) => [index("oauth_tokens_user_client_idx").on(t.userId, t.clientId)]);
+
+// ---------- Private beta ----------
+
+/** People who tried to sign in without beta access. Operators approve them in /ops/waitlist. */
+export const waitlist = pgTable("waitlist", {
+  email: text("email").primaryKey(),
+  name: text("name"),
+  createdAt: created(),
+  approvedAt: timestamp("approved_at"),
+  approvedBy: userRef("approved_by"),
 });
 
 // ---------- Rate limits (see src/lib/core/rate-limit.ts) ----------

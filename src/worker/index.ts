@@ -1,4 +1,5 @@
 import { DBOS } from "@dbos-inc/dbos-sdk";
+import { resolveListenUrl } from "@/db/listen-url";
 import { initTracing } from "@/lib/core";
 import { createEngine, defaultModel, APP_VERSION, RUN_QUEUE } from "@/lib/runtime";
 import { registry, runner, runtime } from "@/lib/system";
@@ -16,7 +17,8 @@ async function main() {
 
   DBOS.setConfig({
     name: "vybd",
-    systemDatabaseUrl: process.env.DATABASE_URL!,
+    // DBOS listens for notifications, so it needs the direct connection too.
+    systemDatabaseUrl: resolveListenUrl(process.env).url,
     systemDatabaseSchemaName: "dbos",
     // The app role can't run DDL; `pnpm db:migrate` migrates DBOS's schema as the owner.
     runMigrations: false,

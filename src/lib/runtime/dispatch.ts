@@ -1,3 +1,4 @@
+import { resolveListenUrl } from "@/db/listen-url";
 import "server-only";
 import type { Engine, RunIds } from "./engine";
 
@@ -38,7 +39,7 @@ export function inlineDispatcher(engine: Engine): Dispatcher & { ended: string[]
 }
 
 /** Queues runs for the worker. DBOS stays out of the Next.js bundle (serverExternalPackages) and loads on first use. */
-export function dbosDispatcher(url = process.env.DATABASE_URL!): Dispatcher {
+export function dbosDispatcher(url = resolveListenUrl(process.env).url): Dispatcher {
   let client: Promise<import("@dbos-inc/dbos-sdk").DBOSClient> | null = null;
   const get = () =>
     (client ??= import("@dbos-inc/dbos-sdk").then(({ DBOSClient }) =>
