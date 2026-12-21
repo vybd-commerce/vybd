@@ -38,7 +38,7 @@ class RunIdGenerator implements IdGenerator {
 }
 
 let provider: TracerProvider | null = null;
-const otel = () => trace.getTracer("agent-vybd");
+const otel = () => trace.getTracer("vybd");
 
 /** Attribute names Langfuse maps (langfuse.com/integrations/native/opentelemetry). */
 function toAttributes(a: Partial<SpanAttrs>): Attributes {
@@ -139,7 +139,7 @@ export function initTracing(opts: { exporter?: SpanExporter; service?: string } 
 
   context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
   provider = new TracerProvider({
-    resource: resourceFromAttributes({ "service.name": opts.service ?? "agent-vybd" }),
+    resource: resourceFromAttributes({ "service.name": opts.service ?? "vybd" }),
     idGenerator: new RunIdGenerator(),
     spanProcessors: [opts.exporter ? new SimpleSpanProcessor({ exporter }) : new BatchSpanProcessor({ exporter })],
   });

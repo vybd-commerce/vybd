@@ -9,7 +9,7 @@ const N = Number(process.argv[2] ?? 1000);
 
 async function main() {
   const { approval } = await import("./workflow-v1");
-  DBOS.setConfig({ name: "agent-vybd", systemDatabaseUrl: process.env.DATABASE_URL!, systemDatabaseSchemaName: "dbos", runMigrations: false, applicationVersion: "load", logLevel: "warn" });
+  DBOS.setConfig({ name: "vybd", systemDatabaseUrl: process.env.DATABASE_URL!, systemDatabaseSchemaName: "dbos", runMigrations: false, applicationVersion: "load", logLevel: "warn" });
   await DBOS.launch();
   global.gc?.();
   const before = process.memoryUsage().rss;
@@ -21,7 +21,7 @@ async function main() {
   global.gc?.();
   const after = process.memoryUsage().rss;
   const owner = postgres(process.env.DATABASE_URL_OWNER!, { max: 1 });
-  const [c] = await owner`select count(*)::int as n from pg_stat_activity where usename = 'agent_vybd_app'`;
+  const [c] = await owner`select count(*)::int as n from pg_stat_activity where usename = 'vybd_app'`;
   const [w] = await owner`select count(*)::int as n from dbos.workflow_status where workflow_uuid like ${`load-${run}-%`} and status = 'PENDING'`;
   console.log(JSON.stringify({ waiting: w.n, startMs: started, rssBeforeMB: Math.round(before / 1e6), rssAfterMB: Math.round(after / 1e6), perRunKB: Math.round((after - before) / N / 1e3), appConnections: c.n }));
   await owner`update dbos.workflow_status set status = 'CANCELLED' where workflow_uuid like ${`load-${run}-%`}`;

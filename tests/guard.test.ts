@@ -29,11 +29,11 @@ const FAKE = {
   card: "4242 4242 4242 4242",
   pem: "-----BEGIN RSA PRIVATE KEY-----\nMIIEow\n-----END RSA PRIVATE KEY-----",
 };
-const allow = { allowedDomains: ["agent-vybd.app", "rootwell.co"] };
+const allow = { allowedDomains: ["vybd.app", "rootwell.co"] };
 
 describe("links", () => {
   it("keeps links and images on allowlisted domains and their subdomains, and relative links", () => {
-    const text = "See [your shop](https://shop.rootwell.co/p/1), ![logo](https://cdn.rootwell.co/l.png), [inbox](/brands/x/approvals) and https://agent-vybd.app/x.";
+    const text = "See [your shop](https://shop.rootwell.co/p/1), ![logo](https://cdn.rootwell.co/l.png), [inbox](/brands/x/approvals) and https://vybd.app/x.";
     expect(guardText(text, allow)).toEqual({ text, findings: [] });
   });
 
@@ -63,11 +63,11 @@ describe("links", () => {
 
   it("only allows the app's own domain when nothing else is configured", () => {
     const old = { app: process.env.APP_URL, extra: process.env.OUTPUT_ALLOWED_DOMAINS };
-    process.env.APP_URL = "https://app.agent-vybd.app";
+    process.env.APP_URL = "https://app.vybd.app";
     process.env.OUTPUT_ALLOWED_DOMAINS = " Rootwell.co ";
     try {
-      expect(guardText("[a](https://app.agent-vybd.app/x) [b](https://rootwell.co) [c](https://agent-vybd.app)").findings).toEqual([
-        { kind: "link", domain: "agent-vybd.app" },
+      expect(guardText("[a](https://app.vybd.app/x) [b](https://rootwell.co) [c](https://vybd.app)").findings).toEqual([
+        { kind: "link", domain: "vybd.app" },
       ]);
     } finally {
       process.env.APP_URL = old.app;

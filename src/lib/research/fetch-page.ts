@@ -62,7 +62,7 @@ function getOnce(url: URL): Promise<{ status: number; location?: string; type: s
         lookup: safeLookup as never,
         timeout: TIMEOUT_MS,
         headers: {
-          "user-agent": "Mozilla/5.0 (compatible; agent-vybd-source-check/1.0)",
+          "user-agent": "Mozilla/5.0 (compatible; vybd-source-check/1.0)",
           accept: "text/html,text/plain;q=0.9,*/*;q=0.1",
           "accept-encoding": "gzip, deflate, br",
         },

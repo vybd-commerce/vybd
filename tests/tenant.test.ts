@@ -8,7 +8,7 @@ import { createBrand, listBrands } from "@/lib/identity/brands";
 
 /**
  * P0-3 done-when: a query under brand A's context returns zero rows of brand B, for every brand table.
- * Tests connect as the app role (agent_vybd_app), exactly like the app.
+ * Tests connect as the app role (vybd_app), exactly like the app.
  */
 
 let alice: string;

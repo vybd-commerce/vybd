@@ -1,5 +1,5 @@
-CREATE DATABASE agent_vybd_test;
-\connect agent_vybd
+CREATE DATABASE vybd_test;
+\connect vybd
 CREATE EXTENSION IF NOT EXISTS vector;
-\connect agent_vybd_test
+\connect vybd_test
 CREATE EXTENSION IF NOT EXISTS vector;

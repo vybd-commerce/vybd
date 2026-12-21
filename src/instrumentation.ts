@@ -2,5 +2,5 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { initTracing } = await import("@/lib/core");
-  initTracing({ service: "agent-vybd-web" });
+  initTracing({ service: "vybd-web" });
 }

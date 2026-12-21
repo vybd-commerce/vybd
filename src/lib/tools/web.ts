@@ -19,7 +19,7 @@ export const fetchUrl = appTool({
   estCredits: 0,
   visibility: "brand",
   readsExternal: true,
-  // MCP clients have their own web tools; runs taint only inside agent-vybd's runtime.
+  // MCP clients have their own web tools; runs taint only inside vybd's runtime.
   surfaces: ["web", "worker", "slack"],
   handler: async ({ url }) => {
     const page = STUB_PAGES[url];

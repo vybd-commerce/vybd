@@ -17,7 +17,7 @@ export const WORKFLOWS = { run: "agentRun", resume: "resumeRun" } as const;
  * Pinned DBOS application version. DBOS only recovers workflows recorded under its own version, so this
  * stays fixed across deploys; change workflow code with DBOS.patch() instead (docs/spikes/dbos.md).
  */
-export const APP_VERSION = "agent-vybd-1";
+export const APP_VERSION = "vybd-1";
 
 /** Runs in-process, awaiting the whole run. For tests. */
 export function inlineDispatcher(engine: Engine): Dispatcher & { ended: string[] } {

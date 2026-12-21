@@ -9,13 +9,13 @@ import { registerWorkflows } from "./workflows";
  * The web app only queues work; this process does it, durably (DBOS keeps its state in Postgres).
  */
 async function main() {
-  const stopTracing = initTracing({ service: "agent-vybd-worker" });
+  const stopTracing = initTracing({ service: "vybd-worker" });
   const model = defaultModel();
   const engine = createEngine({ model, runner, registry });
   const { sweep } = registerWorkflows(engine, runtime);
 
   DBOS.setConfig({
-    name: "agent-vybd",
+    name: "vybd",
     systemDatabaseUrl: process.env.DATABASE_URL!,
     systemDatabaseSchemaName: "dbos",
     // The app role can't run DDL; `pnpm db:migrate` migrates DBOS's schema as the owner.

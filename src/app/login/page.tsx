@@ -18,7 +18,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <div className="w-full max-w-[340px]">
         <Wordmark />
         <h1 className="mt-10 text-[26px] font-display font-normal tracking-[-0.015em]">
-          {sent ? "Check your email" : "Sign in to agent-vybd"}
+          {sent ? "Check your email" : "Sign in to Vybd"}
         </h1>
         <p className="mt-2 text-ink-2">
           {sent

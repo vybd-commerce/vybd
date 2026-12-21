@@ -27,7 +27,7 @@ const WORDS_PER_CHUNK = 170; // about 1,100 characters, like a real passage
 /** 95th-percentile budgets, in ms. Generous for a laptop; the point is to catch a change that makes search slow. */
 const BUDGET = { query: 50, tool: 100, mcp: 150 };
 
-const OWNER_URL = process.env.TEST_DATABASE_URL_OWNER ?? "postgres://vybd:vybd@localhost:5434/agent_vybd_test";
+const OWNER_URL = process.env.TEST_DATABASE_URL_OWNER ?? "postgres://vybd:vybd@localhost:5434/vybd_test";
 
 /**
  * Words, most common first. Text draws from it with a skew toward the front (like real language), so common

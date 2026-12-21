@@ -12,7 +12,7 @@ const instrumentSerif = Instrument_Serif({
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "agent-vybd",
+  title: "Vybd",
   description: "The brand agent that takes a physical product from idea to first sales.",
 };
 

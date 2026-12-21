@@ -1,4 +1,4 @@
-# agent-vybd
+# Vybd
 
 **Takes a physical-product brand from idea to first sales,** with a small team and their own AI working together under the brand's rules.
 
@@ -96,8 +96,8 @@ Search is Postgres full-text search: on 10,000 items, p95 is about 40 ms for a w
 ### 1. Install
 
 ```bash
-git clone <repo-url> agent-vybd
-cd agent-vybd
+git clone <repo-url> vybd
+cd vybd
 corepack enable
 pnpm install
 ```
@@ -147,7 +147,7 @@ Any other address works too: it starts with no brands, ready to create one.
 pnpm typecheck && pnpm lint && pnpm test
 ```
 
-All green means your setup is right. `pnpm test` uses its own test database (`agent_vybd_test`) and leaves your dev data alone.
+All green means your setup is right. `pnpm test` uses its own test database (`vybd_test`) and leaves your dev data alone.
 
 ---
 
@@ -192,12 +192,12 @@ The MCP server is at `<APP_URL>/api/mcp` and uses OAuth: on first use, Claude op
 
 - **Claude Code (local, no tunnel needed):**
   ```bash
-  claude mcp add --transport http agent-vybd http://localhost:3000/api/mcp
+  claude mcp add --transport http vybd http://localhost:3000/api/mcp
   ```
   Then run `/mcp` inside Claude Code to sign in. *(This setup hasn't been tried with Claude Code yet. If it fails, use the script below to check the server, and tell the team.)*
 - **Claude Desktop, on the same computer (no tunnel needed):** add the server to Claude Desktop's config file, `~/Library/Application Support/Claude/claude_desktop_config.json` on a Mac (make a copy first), inside `"mcpServers"`:
   ```json
-  "agent-vybd": { "command": "npx", "args": ["-y", "mcp-remote", "http://localhost:3000/api/mcp"] }
+  "vybd": { "command": "npx", "args": ["-y", "mcp-remote", "http://localhost:3000/api/mcp"] }
   ```
   Quit Claude Desktop fully and open it again, with `pnpm dev` running. The first time, a browser page opens on `localhost:3000` to sign in and choose what Claude may do: that's expected. `mcp-remote` is a small bridge that lets Claude Desktop reach a local server; it needs Node on your `PATH`.
 - **claude.ai, or Claude Desktop through Connectors:** they connect from the internet, so they need a public URL. Run a tunnel (for example Cloudflare Tunnel), set `APP_URL` in `.env.local` to the tunnel's address, restart `pnpm dev`, then add `https://<tunnel>/api/mcp` under Settings → Connectors.
@@ -227,7 +227,7 @@ The MCP server is at `<APP_URL>/api/mcp` and uses OAuth: on first use, Claude op
 
 **Before you push:** `pnpm typecheck && pnpm lint && pnpm test && pnpm build`. CI (`.github/workflows/ci.yml`) runs the same four on every pull request.
 
-**Psql into the dev database:** `docker compose exec db psql -U vybd -d agent_vybd`. This connects as the table owner, so you see every brand's rows. The app itself can't.
+**Psql into the dev database:** `docker compose exec db psql -U vybd -d vybd`. This connects as the table owner, so you see every brand's rows. The app itself can't.
 
 ### The background worker
 
@@ -369,7 +369,7 @@ None of these are needed to run or develop the app.
 [Langfuse](https://langfuse.com) is an open-source tracing tool. With it on, every tool call (from the web pages and from anyone's Claude over MCP) shows up as a trace: which tool, who called it and from where, how long it took, its outcome (done, waiting for approval, blocked, failed) and any error. Use it to see why a call from Claude was slow or failed. Nothing is needed to run the app; it's for debugging. It runs locally in Docker (its own containers, separate from the app's database) and nothing leaves your computer.
 
 ```bash
-pnpm langfuse:up    # http://localhost:3100 — sign in as dev@agent-vybd.local / agent-vybd-local
+pnpm langfuse:up    # http://localhost:3100 — sign in as dev@vybd.local / vybd-local
 ```
 
 Set `LANGFUSE_BASE_URL=http://localhost:3100` in `.env.local` (the keys already in `.env.example` match this local instance), then restart `pnpm dev` (and `pnpm worker`, which traces too). Open http://localhost:3100 → Traces. `pnpm langfuse:down` stops it; leave `LANGFUSE_BASE_URL` empty to switch tracing off.
@@ -379,7 +379,7 @@ Set `LANGFUSE_BASE_URL=http://localhost:3100` in `.env.local` (the keys already 
 ## Troubleshooting
 
 - **`pnpm install` says the Node version is wrong:** you're on Node 20 or older. Switch to 24 (`nvm use`).
-- **`pnpm` fails with `Cannot find module …/corepack/…/pnpm/12.x…` (or any `MODULE_NOT_FOUND` from corepack):** you ran `pnpm` outside the `agent-vybd` folder, so corepack picked another (broken) cached pnpm. `cd` into `agent-vybd` and run it again: the project pins pnpm 10. To clear the broken copy, delete `~/.cache/node/corepack`.
+- **`pnpm` fails with `Cannot find module …/corepack/…/pnpm/12.x…` (or any `MODULE_NOT_FOUND` from corepack):** you ran `pnpm` outside the `vybd` folder, so corepack picked another (broken) cached pnpm. `cd` into `vybd` and run it again: the project pins pnpm 10. To clear the broken copy, delete `~/.cache/node/corepack`.
 - **`Cannot connect to the Docker daemon`:** Docker Desktop isn't running. Open it, wait for the whale icon, then run the command again.
 - **Port 5434 is in use:** another container or Postgres has it. Stop it, or change the port in `docker-compose.yml` and in the four database URLs in `.env.local`.
 - **Sign-in link doesn't work:** open it in the same browser, within an hour, and check that `AUTH_SECRET` is set.

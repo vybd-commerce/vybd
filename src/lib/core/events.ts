@@ -7,7 +7,7 @@ import type { DomainEvent } from "@/lib/contracts";
  * Live events over Postgres NOTIFY. pg_notify inside a transaction is delivered only when it commits,
  * so a rolled-back change never announces itself. Payloads carry references, not content (NOTIFY caps at 8 kB).
  */
-export const EVENTS_CHANNEL = "agent_vybd_events";
+export const EVENTS_CHANNEL = "vybd_events";
 
 export async function emit(tx: Tx, event: Omit<DomainEvent, "at">) {
   const full: DomainEvent = { ...event, at: new Date().toISOString() };

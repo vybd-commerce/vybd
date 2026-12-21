@@ -104,7 +104,7 @@ const productOut = z.object({
   variants: z.array(variantOut),
 });
 
-/** A copy without one key: `reason` is for the approval card only; `externalId` stays inside agent-vybd. */
+/** A copy without one key: `reason` is for the approval card only; `externalId` stays inside vybd. */
 function without<T extends object, K extends keyof T>(o: T, key: K): Omit<T, K> {
   const copy = { ...o };
   delete copy[key];

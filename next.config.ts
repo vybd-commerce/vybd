@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-// When APP_URL points at a tunnel (to try agent-vybd from Claude Desktop), let the dev server serve that host.
+// When APP_URL points at a tunnel (to try vybd from Claude Desktop), let the dev server serve that host.
 const appHost = process.env.APP_URL ? new URL(process.env.APP_URL).hostname : null;
 
 const nextConfig: NextConfig = {

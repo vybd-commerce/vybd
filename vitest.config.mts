@@ -10,7 +10,7 @@ export default defineConfig({
   },
   test: {
     env: {
-      DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgres://agent_vybd_app:agent_vybd_app@localhost:5434/agent_vybd_test",
+      DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgres://vybd_app:vybd_app@localhost:5434/vybd_test",
       APP_URL: "http://localhost:3000",
     },
     globalSetup: ["tests/global-setup.ts"],

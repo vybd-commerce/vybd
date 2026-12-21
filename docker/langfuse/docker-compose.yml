@@ -1,14 +1,14 @@
-# Local Langfuse for agent-vybd traces (P0-13). Trimmed from Langfuse's official self-host compose
+# Local Langfuse for vybd traces (P0-13). Trimmed from Langfuse's official self-host compose
 # (github.com/langfuse/langfuse/blob/main/docker-compose.yml): core services only, no AI gateway,
-# telemetry off, every port bound to 127.0.0.1 and moved clear of agent-vybd's own (3000, 5434).
+# telemetry off, every port bound to 127.0.0.1 and moved clear of vybd's own (3000, 5434).
 # Local-only credentials: never reuse them anywhere reachable.
-#   up:   pnpm langfuse:up      UI: http://localhost:3100  (dev@agent-vybd.local / agent-vybd-local)
-name: agent-vybd-langfuse
+#   up:   pnpm langfuse:up      UI: http://localhost:3100  (dev@vybd.local / vybd-local)
+name: vybd-langfuse
 
 x-env: &env
   NEXTAUTH_URL: http://localhost:3100
   DATABASE_URL: postgresql://postgres:postgres@postgres:5432/postgres
-  SALT: agent-vybd-local-salt
+  SALT: vybd-local-salt
   ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
   TELEMETRY_ENABLED: "false"
   CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
@@ -54,17 +54,17 @@ services:
     ports: ["127.0.0.1:3100:3000"]
     environment:
       <<: *env
-      NEXTAUTH_SECRET: agent-vybd-local-nextauth
+      NEXTAUTH_SECRET: vybd-local-nextauth
       # Creates the org, project, API keys and login on first start, so no setup clicks are needed.
-      LANGFUSE_INIT_ORG_ID: agent-vybd
-      LANGFUSE_INIT_ORG_NAME: agent-vybd (local)
-      LANGFUSE_INIT_PROJECT_ID: agent-vybd-dev
-      LANGFUSE_INIT_PROJECT_NAME: agent-vybd dev
-      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-agent-vybd-local
-      LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-agent-vybd-local
-      LANGFUSE_INIT_USER_EMAIL: dev@agent-vybd.local
+      LANGFUSE_INIT_ORG_ID: vybd
+      LANGFUSE_INIT_ORG_NAME: vybd (local)
+      LANGFUSE_INIT_PROJECT_ID: vybd-dev
+      LANGFUSE_INIT_PROJECT_NAME: vybd dev
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: pk-lf-vybd-local
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: sk-lf-vybd-local
+      LANGFUSE_INIT_USER_EMAIL: dev@vybd.local
       LANGFUSE_INIT_USER_NAME: dev
-      LANGFUSE_INIT_USER_PASSWORD: agent-vybd-local
+      LANGFUSE_INIT_USER_PASSWORD: vybd-local
 
   clickhouse:
     image: docker.io/clickhouse/clickhouse-server:26.3.62.3

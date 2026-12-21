@@ -10,7 +10,7 @@ import { DBOS } from "@dbos-inc/dbos-sdk";
 async function main() {
   const mod = process.env.SPIKE_CODE === "v2" ? await import("./workflow-v2") : await import("./workflow-v1");
   DBOS.setConfig({
-    name: "agent-vybd",
+    name: "vybd",
     systemDatabaseUrl: process.env.SPIKE_APP_URL!,
     systemDatabaseSchemaName: "dbos",
     // The app role can't run DDL; the owner migrates DBOS's schema (see run.ts).

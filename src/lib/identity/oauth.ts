@@ -40,7 +40,7 @@ export function protectedResourceMetadata() {
     authorization_servers: [appUrl()],
     scopes_supported: ALL_SCOPES,
     bearer_methods_supported: ["header"],
-    resource_name: "agent-vybd",
+    resource_name: "Vybd",
   };
 }
 

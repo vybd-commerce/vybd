@@ -1,4 +1,4 @@
-// Acts like Claude Desktop against a running agent-vybd, over real HTTP: discovery from the 401, dynamic client
+// Acts like Claude Desktop against a running vybd, over real HTTP: discovery from the 401, dynamic client
 // registration, PKCE sign-in in the browser, token exchange, then MCP tool calls. No Claude and no tunnel needed.
 //   pnpm try:mcp start                       registers a client and prints the sign-in URL to open in a browser
 //   pnpm try:mcp finish "<redirected URL>"   paste the URL the browser ended on (it holds ?code=); then it reads
@@ -12,7 +12,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 const base = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
-const statePath = path.join(tmpdir(), "agent-vybd-try-mcp.json");
+const statePath = path.join(tmpdir(), "vybd-try-mcp.json");
 // Claude's own callback isn't reachable here; the browser just shows an error page whose URL carries the code.
 const redirectUri = "http://127.0.0.1:6274/callback";
 const b64url = (b: Buffer) => b.toString("base64url");

@@ -55,7 +55,7 @@ const newItem = z.object({
     .describe("Where it came from: a link, a file name, or who said it and when. Shown with every citation."),
   kind: kind.optional().describe("document (default) for reference material, note for a short fact or decision."),
   visibility: vis.optional().describe(visHelp),
-  fileId: z.string().uuid().optional().describe("Set by agent-vybd for an uploaded file. Leave it out."),
+  fileId: z.string().uuid().optional().describe("Set by Vybd for an uploaded file. Leave it out."),
   replaces: z
     .string()
     .uuid()
