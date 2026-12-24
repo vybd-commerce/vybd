@@ -191,6 +191,8 @@ Things worth trying:
 
 The MCP server is at `<APP_URL>/api/mcp` and uses OAuth: on first use, Claude opens a browser page where you sign in and choose what it may do. Over MCP, Claude can read the brief, beliefs, knowledge, products and suppliers, and propose changes to them. **Every change it makes to the brand goes to the owner's Approvals inbox.** The one exception is the person's own space: Claude can save to and read their private memory (`remember`, `recall`) and manage their own tasks (`add_task`, `update_task`) straight away, since nothing in the brand changes. Sharing a note (`promote_memory`) and giving a teammate a task (`assign_task`) still ask the owner. For research, Claude calls `start_research` for the method, saves claims privately (`save_research`), has our server check each quote is on its page (`check_research`), then sends what passed to the owner (`propose_to_brain`), who approves claim by claim. For brainstorms, Claude calls `start_brainstorm` (the brand, its rules and a method), saves the ideas the person keeps with `save_ideas` (our server drops any that break a hard rule and skips repeats) and stars favourites with `shortlist_idea`; sharing a brainstorm with the team is only on the web. For copy, `check_voice` gives Claude the voice, rules and products, then checks each piece of copy; `save_draft` keeps a draft privately and `list_drafts` reads drafts back. For pricing, `price_check` does the unit economics on our server, and `save_price_plan` and `list_price_plans` keep plans privately. Product costs reach only an owner's or admin's Claude. For suppliers, `start_supplier_search` gives Claude the method and banned suppliers, `compare_suppliers` ranks the candidates it found (banned ones out, targets checked, gaps to ask about), and `draft_rfq` writes a request for quote into the person's drafts. Vybd never contacts a supplier; adding one is `create_supplier`, which the owner approves. For customer interviews, `interview_guide` gives Claude the method and the brief's assumptions to test, `log_interview` keeps an interview privately, and `list_insights` adds up what the interviews say about each assumption; changing the brief stays a proposal to the owner. For personas, `start_personas` gives Claude the brief's customer and the person's interview quotes, and `save_persona` keeps a persona privately once every quote checks out. For the market, `start_market_snapshot` gives Claude the template and earlier snapshots, and `save_snapshot` loads every source page, checks every quote and number, and sends the snapshot to the owner as one knowledge item. The team and approval settings are never offered to AI apps.
 
+**In the chat:** `show_brand` and `review_changes` draw cards in apps that support MCP Apps (Claude, ChatGPT); elsewhere they answer in text. The owner approves with the card's buttons. The model can't: the buttons' tools need a signed token that only the card receives, the `brand:approve` permission, and an app whose return address is Claude's or ChatGPT's (`src/lib/surfaces/cards/`). `create_brand` and `shape_brand` start a brand and interview the founder. After joining from an invite, people land on `/connect`, which has a button for Claude and steps for other apps.
+
 - **Claude Code (local, no tunnel needed):**
   ```bash
   claude mcp add --transport http vybd http://localhost:3000/api/mcp
@@ -350,6 +352,19 @@ Add a folder under `src/app/brands/[brandId]/` with a `page.tsx`. Follow an exis
 - forms post to a server action in `src/app/brands/*-actions.ts`, which calls `runner.run`.
 
 Add the page to the sidebar in `src/app/brands/[brandId]/layout.tsx`. Check it at desktop and phone widths.
+
+---
+
+## Hosting (Railway)
+
+One service runs the web app and the worker together (`scripts/start.mjs`), because they share the uploads volume. It updates the database first, and won't start with settings missing or unsafe; the log says which.
+
+1. A Postgres service with pgvector, and this repo as a service (it builds from `Dockerfile`; `railway.json` has the health check).
+2. A volume on the app service, mounted at `/data`.
+3. Settings on the app service: `DATABASE_URL_OWNER` (the Postgres login), `DATABASE_URL` (the same address with user `vybd_app` and a new password: it's created on first start), `APP_URL`, `AUTH_SECRET`, `AUTH_TRUST_HOST=true`, `UPLOAD_DIR=/data/uploads`, `OPERATOR_EMAILS`, and Google and/or Resend sign-in. Set `AGENT_MODEL=fake` while the web chat is off, so no model is ever called.
+4. Turn on backups for Postgres and the volume.
+
+Changing `APP_URL` later means everyone has to connect their AI again. Changing `AUTH_SECRET` ends every shared invite link.
 
 ---
 
