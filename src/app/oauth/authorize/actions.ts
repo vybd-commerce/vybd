@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { consentedScopes, createAuthCode, formatScopes, getClient, parseRequestedScopes, redirectUriAllowed } from "@/lib/identity";
+import { consentedScopes, createAuthCode, formatScopes, getClient, offeredScopes, redirectUriAllowed } from "@/lib/identity";
 
 /** Re-validates the request from the form (never trust what the page rendered) and returns to the client. */
 async function parse(formData: FormData) {
@@ -17,17 +17,17 @@ async function parse(formData: FormData) {
     if (p.get("state")) url.searchParams.set("state", p.get("state")!);
     return url.toString();
   };
-  return { p, clientId, redirectUri, back };
+  return { p, client, clientId, redirectUri, back };
 }
 
 export async function allowAction(formData: FormData) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
-  const { p, clientId, redirectUri, back } = await parse(formData);
+  const { p, client, clientId, redirectUri, back } = await parse(formData);
   const challenge = p.get("code_challenge");
   if (!challenge || p.get("code_challenge_method") !== "S256") throw new Error("PKCE required");
   // Grant what the consent screen offered (the same parse of the same request) and the founder left ticked.
-  const scopes = consentedScopes(parseRequestedScopes(p.get("scope")), formData.getAll("scope").map(String));
+  const scopes = consentedScopes(offeredScopes(client, p.get("scope")), formData.getAll("scope").map(String));
   if (!scopes.length) redirect(back({ error: "access_denied", error_description: "No permissions were allowed" }));
   const code = await createAuthCode({
     clientId,

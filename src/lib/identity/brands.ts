@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { schema } from "@/db";
+import type { Actor } from "@/lib/contracts";
 import { audit, withNewBrand, withUser } from "@/lib/core";
 
 function slugify(name: string) {
@@ -15,7 +16,7 @@ function slugify(name: string) {
 }
 
 /** Creates a brand with its owner, its brand agent and an empty brief, in one transaction. */
-export async function createBrand(userId: string, input: { name: string }) {
+export async function createBrand(userId: string, input: { name: string }, actor: Actor = { kind: "person", id: userId }) {
   const name = input.name.trim().slice(0, 100);
   if (!name) throw new Error("A brand needs a name");
   const id = randomUUID();
@@ -30,7 +31,7 @@ export async function createBrand(userId: string, input: { name: string }) {
     await audit(tx, {
       brandId: id,
       principalId: userId,
-      actor: { kind: "person", id: userId },
+      actor,
       event: "identity.brand.created",
       refs: { agentId: agent.id },
     });

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { schema, type Tx } from "@/db";
 import type { Ctx } from "@/lib/contracts";
 import { appTool, InvalidStateError, NotFoundError } from "@/lib/core";
-import { BRIEF_FIELDS, briefFieldsSchema, getBrief, isUsable, mergeBrief, missingFields } from "@/lib/knowledge";
+import { BRIEF_FIELDS, briefFieldsSchema, getBrief, INTERVIEW_METHOD_BRIEF, isUsable, mergeBrief, missingFields } from "@/lib/knowledge";
 
 /**
  * The brief tools (P0-9): the same four tools serve the web agent and Claude/ChatGPT over MCP.
@@ -159,4 +159,27 @@ export const updateBrief = appTool({
   },
 });
 
-export const BRIEF_TOOLS = [getBrandContext, getBriefTool, proposeBriefEdit, updateBrief];
+export const shapeBrand = appTool({
+  name: "shape_brand",
+  description:
+    "Start or continue shaping the brand with the founder: returns the interview method, what's already decided and what's missing. " +
+    "Call it when they want to develop their idea, fill in the brief or work on one part of it.",
+  input: z.object({}),
+  output: z.object({ method: z.string(), brief: briefOut }),
+  actionClass: "read",
+  scope: "brand:read",
+  estCredits: 0,
+  visibility: "brand",
+  // Our own chat agent has its own prompt; this is for Claude and ChatGPT.
+  surfaces: ["mcp"],
+  compact: true,
+  handler: async (_input, { ctx, db: tx }) => {
+    const brief = await current(tx, ctx.brandId);
+    return {
+      method: INTERVIEW_METHOD_BRIEF,
+      brief: { version: brief.version, fields: brief.fields, usable: isUsable(brief.fields), missing: missingFields(brief.fields) },
+    };
+  },
+});
+
+export const BRIEF_TOOLS = [getBrandContext, shapeBrand, getBriefTool, proposeBriefEdit, updateBrief];

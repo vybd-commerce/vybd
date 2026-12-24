@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, asc, eq, gt, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "@/db";
-import { ALL_SCOPES, formatScopes, narrowScopes, parseStoredScopes, type Scope } from "./scopes";
+import { ALL_SCOPES, DEFAULT_SCOPES, formatScopes, narrowScopes, parseRequestedScopes, parseStoredScopes, type Scope } from "./scopes";
 import { appUrl } from "@/lib/core";
 
 // Minimal OAuth 2.1 authorization server for MCP clients: dynamic client registration,
@@ -86,6 +86,25 @@ export function redirectUriAllowed(registered: string[], uri: string) {
       return false;
     }
   });
+}
+
+/** Where Claude and ChatGPT receive sign-in codes (claude.com/docs connectors/building/authentication; developers.openai.com/apps-sdk/build/auth). */
+const CARD_APPS = [
+  /^https:\/\/claude\.(ai|com)\/api\/mcp\/auth_callback$/,
+  /^https:\/\/chatgpt\.com\/connector_platform_oauth_redirect$/,
+  /^https:\/\/chatgpt\.com\/connector\/oauth\/[\w-]+$/,
+];
+
+/**
+ * Is this app Claude or ChatGPT? Judged by where its sign-in codes go, since anyone can register any name: an app
+ * that isn't one of them never receives a code sent there. Only these keep a card's buttons apart from the model.
+ */
+export const showsCardButtons = (redirectUris: readonly string[]) => redirectUris.length > 0 && redirectUris.every((u) => CARD_APPS.some((re) => re.test(u)));
+
+/** The permissions the consent screen offers this app. brand:approve is only for apps that show our cards. */
+export function offeredScopes(client: { redirectUris: string[] }, requested: string | null | undefined): Scope[] {
+  const scopes = parseRequestedScopes(requested).filter((s) => s !== "brand:approve" || showsCardButtons(client.redirectUris));
+  return scopes.length ? scopes : [...DEFAULT_SCOPES];
 }
 
 export async function registerClient(input: { redirect_uris?: unknown; client_name?: unknown; token_endpoint_auth_method?: unknown }) {

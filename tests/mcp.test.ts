@@ -71,7 +71,10 @@ describe("listing", () => {
       "price_check",
       "propose_brief_edit",
       "recall",
+      "review_changes",
       "search_knowledge",
+      "shape_brand",
+      "show_brand",
       "start_brainstorm",
       "start_market_snapshot",
       "start_personas",
@@ -80,6 +83,12 @@ describe("listing", () => {
     ]);
     const write = await connect(ownerId, ["brand:read", "brand:write"]);
     const tools = (await write.listTools()).tools;
+    expect(tools.map((t) => t.name)).toContain("create_brand");
+    // The app directories ask for a title and honest safety hints on every tool.
+    for (const t of tools) {
+      expect(t.title, t.name).toBeTruthy();
+      expect(t.annotations?.destructiveHint, t.name).toBe(/^(delete_|forget$)/.test(t.name));
+    }
     const update = tools.find((t) => t.name === "update_brief")!;
     expect(update.annotations).toMatchObject({ readOnlyHint: false });
     expect(tools.find((t) => t.name === "get_brief")!.annotations).toMatchObject({ readOnlyHint: true });

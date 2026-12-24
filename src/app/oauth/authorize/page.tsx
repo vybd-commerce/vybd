@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { Wordmark } from "@/components/wordmark";
-import { getClient, parseRequestedScopes, redirectUriAllowed, SCOPES } from "@/lib/identity";
+import { getClient, offeredScopes, redirectUriAllowed, SCOPES } from "@/lib/identity";
 import { allowAction, denyAction } from "./actions";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -38,7 +38,7 @@ export default async function AuthorizePage({ searchParams }: PageProps<"/oauth/
   if (!session?.user?.id) redirect(`/login?next=${encodeURIComponent(`/oauth/authorize?${query}`)}`);
 
   const name = client.name || "This app";
-  const scopes = parseRequestedScopes(str(p.scope));
+  const scopes = offeredScopes(client, str(p.scope));
   return (
     <main className="flex min-h-full items-center justify-center px-4 py-16">
       <div className="w-full max-w-[380px]">

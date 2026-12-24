@@ -1,4 +1,5 @@
 // M2 brand knowledge: the brief, and knowledge items with versions and full-text search (store.ts).
+export { INTERVIEW_METHOD_BRIEF } from "./interview";
 export {
   BRIEF_FIELDS,
   BRIEF_LABELS,

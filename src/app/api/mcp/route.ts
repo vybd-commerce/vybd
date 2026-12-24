@@ -1,6 +1,6 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { appUrl, rateLimit, tooManyRequests } from "@/lib/core";
-import { ALL_SCOPES, formatScopes, getClient, verifyAccessToken } from "@/lib/identity";
+import { ALL_SCOPES, formatScopes, getClient, showsCardButtons, verifyAccessToken } from "@/lib/identity";
 import { createMcpServer } from "@/lib/surfaces";
 
 // Ported from vybd-agent: remote MCP over Streamable HTTP, stateless, behind our OAuth server.
@@ -31,7 +31,7 @@ async function handle(req: Request) {
   if (!limit.ok) return tooManyRequests(limit.retryAfter, cors);
 
   const client = await getClient(token.clientId);
-  const server = createMcpServer({ userId: token.userId, clientId: token.clientId, clientName: client?.name, scopes: token.scopes });
+  const server = createMcpServer({ userId: token.userId, clientId: token.clientId, clientName: client?.name, scopes: token.scopes, cardButtons: showsCardButtons(client?.redirectUris ?? []) });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   const res = await transport.handleRequest(req);
