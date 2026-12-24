@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { appTool, appUrl, sendMail } from "@/lib/core";
-import { changeRole, createInvite, INVITE_DAYS, INVITE_ROLES, removeMember, revokeInvite } from "@/lib/identity";
+import { changeRole, createInvite, createSharedInvite, INVITE_DAYS, INVITE_ROLES, removeMember, revokeInvite } from "@/lib/identity";
 
 /**
  * The Team page's tools. People only (no agent or AI app may add someone to a brand) and only the owner and admins
@@ -42,6 +42,19 @@ export const inviteMemberTool = appTool({
   },
 });
 
+export const createInviteLinkTool = appTool({
+  ...team,
+  name: "create_invite_link",
+  description: "Get the brand's shared invite link, which anyone holding it can use to join as a member. With reset, the old link stops working and a new one replaces it.",
+  input: z.object({ reset: z.boolean().optional() }),
+  // Never the link itself: outputs are stored with the action, and only a hash of an invite's token may be.
+  output: z.object({ inviteId: z.string(), expiresAt: z.string(), created: z.boolean() }),
+  handler: async (input, { ctx, db: tx }) => {
+    const inv = await createSharedInvite(tx, ctx, input);
+    return { ...inv, expiresAt: inv.expiresAt.toISOString() };
+  },
+});
+
 export const revokeInviteTool = appTool({
   ...team,
   name: "revoke_invite",
@@ -70,4 +83,4 @@ export const removeMemberTool = appTool({
   handler: (input, { ctx, db: tx }) => removeMember(tx, ctx, input.userId),
 });
 
-export const TEAM_TOOLS = [inviteMemberTool, revokeInviteTool, changeMemberRoleTool, removeMemberTool];
+export const TEAM_TOOLS = [inviteMemberTool, createInviteLinkTool, revokeInviteTool, changeMemberRoleTool, removeMemberTool];

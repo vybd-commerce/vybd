@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { auth, emailEnabled, emailIsConsole, githubEnabled, googleEnabled } from "@/auth";
-import { signInWithEmail, signInWithGitHub, signInWithGoogle } from "@/app/actions";
+import { openInviteAction, signInWithEmail, signInWithGitHub, signInWithGoogle } from "@/app/actions";
 import { Wordmark } from "@/components/wordmark";
+import { signInProblem } from "./errors";
 import { sanitizeNext } from "./safe-next";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
@@ -23,17 +24,29 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </h1>
         <p className="mt-2 text-ink-2">
           {waitlisted
-            ? "Vybd is in private beta. We saved your spot and will let you in soon. Got an invite from a team? Open its link and sign in from there, with the address it was sent to."
+            ? "Vybd is in private beta. We saved your spot and will let you in soon. Got an invite? Paste it here to go straight in."
             : sent
             ? emailIsConsole
               ? "We sent you a sign-in link. In development it is printed in the server log."
               : "We sent you a sign-in link. It works for one hour."
-            : "Your brand agent, from idea to first sales."}
+            : "Build a brand with your team, each from your own Claude or ChatGPT."}
         </p>
         {failed && (
           <p role="alert" className="mt-4 rounded-lg bg-subtle px-3 py-2 text-[13px] text-ink-2">
-            Sign-in didn’t work. Try again, or use a different method.
+            {signInProblem(String(params.error))}
           </p>
+        )}
+        {waitlisted && (
+          <form action={openInviteAction} className="mt-6 space-y-3">
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] text-ink-2">Invite link</span>
+              <input name="invite" required maxLength={500} autoComplete="off" placeholder="https://…/invite/…" className="h-10 w-full rounded-lg border border-line px-3 outline-none focus:border-focus" />
+            </label>
+            <button className="h-10 w-full rounded-full bg-accent font-medium text-accent-ink hover:bg-accent-hover">Open my invite</button>
+            {params.invite === "invalid" && (
+              <p role="alert" className="text-[13px] text-danger">That isn’t an invite link. Copy the whole link and try again.</p>
+            )}
+          </form>
         )}
         {!sent && !waitlisted && (
           <div className="mt-8 space-y-3">

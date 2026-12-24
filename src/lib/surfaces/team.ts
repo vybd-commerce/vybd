@@ -2,8 +2,8 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 import { schema, type Tx } from "@/db";
 import type { ApprovalItem, Ctx, MemberRole } from "@/lib/contracts";
-import { withBrand } from "@/lib/core";
-import { manageableRoles, openInvites, teamMembers } from "@/lib/identity";
+import { appUrl, withBrand } from "@/lib/core";
+import { currentSharedInvite, manageableRoles, openInvites, teamMembers } from "@/lib/identity";
 import type { SettingCard } from "./settings";
 
 /** The Team page. Everyone on the team sees who is on it; the owner and admins also see and manage invites. */
@@ -19,6 +19,7 @@ export async function teamView(ctx: Ctx) {
   return withBrand({ brandId: ctx.brandId, userId: ctx.principalId }, async (tx) => {
     const manage = manageableRoles(ctx.role);
     const members = await teamMembers(tx, ctx.brandId);
+    const shared = manage.length ? await currentSharedInvite(tx, ctx.brandId) : null;
     return {
       me: ctx.principalId,
       myRole: ctx.role,
@@ -31,6 +32,8 @@ export async function teamView(ctx: Ctx) {
         ...m,
         canRemove: m.userId !== ctx.principalId && m.role !== "owner" && manage.includes(m.role as "admin" | "member"),
       })),
+      /** The reusable link, for people who may invite. */
+      sharedLink: shared && { url: `${appUrl()}/invite/${shared.token}`, expiresAt: shared.expiresAt },
       invites: manage.length ? await openInvites(tx, ctx.brandId) : [],
     };
   });
@@ -38,7 +41,7 @@ export async function teamView(ctx: Ctx) {
 
 /** The approvals card for an admin's team request: who, and what changes. */
 export async function teamCardOf(tx: Tx, ctx: Ctx, i: Pick<ApprovalItem, "tool" | "input">): Promise<SettingCard | null> {
-  const input = i.input as { email?: string; role?: MemberRole; userId?: string; inviteId?: string };
+  const input = i.input as { email?: string; role?: MemberRole; userId?: string; inviteId?: string; reset?: boolean };
   const who = async (userId: string) => {
     const [m] = await tx
       .select({ name: schema.users.name, email: schema.users.email, role: schema.members.role })
@@ -50,6 +53,8 @@ export async function teamCardOf(tx: Tx, ctx: Ctx, i: Pick<ApprovalItem, "tool" 
   switch (i.tool) {
     case "invite_member":
       return { kind: "setting", name: input.email ?? "someone", changes: [{ label: "Joins as", from: null, to: ROLE_NAMES[input.role ?? "member"] }], lessProtection: null };
+    case "create_invite_link":
+      return { kind: "setting", name: "The team's shared invite link", changes: [{ label: "Anyone with it", from: null, to: "Joins as a member, for 7 days" }], lessProtection: "Anyone the link is passed on to can join." };
     case "revoke_invite": {
       const [inv] = await tx.select({ email: schema.invites.email }).from(schema.invites).where(and(eq(schema.invites.brandId, ctx.brandId), eq(schema.invites.id, input.inviteId ?? "")));
       return { kind: "setting", name: `Cancel the invite to ${inv?.email ?? "someone"}`, changes: [{ label: "Invite", from: "Open", to: "Cancelled" }], lessProtection: null };

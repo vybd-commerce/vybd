@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { inviteAction, joinAction, teamChangeAction, type JoinState, type TeamFormState } from "@/app/brands/team-actions";
+import { inviteAction, inviteLinkAction, joinAction, teamChangeAction, type JoinState, type TeamFormState } from "@/app/brands/team-actions";
+import { CopyButton } from "./copy-button";
 
 const input = "h-10 w-full rounded-lg border border-line bg-bg px-3 text-[15px] text-body outline-none focus:border-ink-3";
 const ghost = "press h-9 shrink-0 rounded-full border border-line px-4 text-[14px] font-medium text-ink hover:border-ink-3 disabled:opacity-50";
@@ -67,6 +68,39 @@ export function InviteForm({ brandId, roles, asks }: { brandId: string; roles: r
         <Message state={state} />
       </div>
     </form>
+  );
+}
+
+/** One link for the whole team. Only the owner may reset it; an admin's request for one goes to the owner. */
+export function SharedInvite({ brandId, link, isOwner }: { brandId: string; link: { url: string; days: number } | null; isOwner: boolean }) {
+  const [state, action, pending] = useActionState(inviteLinkAction, initial);
+  return (
+    <section className="rounded-2xl border border-line p-4 sm:p-5" aria-labelledby="share-h">
+      <h2 id="share-h" className="text-[16px] font-semibold text-ink">
+        Invite with a link
+      </h2>
+      <p className="text-[13px] text-ink-2">
+        {link ? `Anyone with this link can join as a member. It works for ${link.days} more day${link.days === 1 ? "" : "s"}.` : "One link you can send to the whole team. People who open it join as members."}
+      </p>
+      {link && (
+        <div className="mt-3 flex items-center gap-2 rounded-lg bg-subtle px-3 py-2">
+          <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink">{link.url}</code>
+          <CopyButton value={link.url} />
+        </div>
+      )}
+      {(!link || isOwner) && (
+        <form action={action} className="mt-3">
+          <input type="hidden" name="brandId" value={brandId} />
+          {link && <input type="hidden" name="reset" value="1" />}
+          <button disabled={pending} className={link ? ghost : primary}>
+            {pending ? "Working…" : link ? "Reset link" : isOwner ? "Create link" : "Ask for a link"}
+          </button>
+        </form>
+      )}
+      <div className="mt-2">
+        <Message state={state} />
+      </div>
+    </section>
   );
 }
 

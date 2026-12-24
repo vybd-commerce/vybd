@@ -11,6 +11,7 @@ export default defineConfig({
   test: {
     env: {
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgres://vybd_app:vybd_app@localhost:5434/vybd_test",
+      AUTH_SECRET: process.env.AUTH_SECRET ?? "test-only-secret",
       APP_URL: "http://localhost:3000",
     },
     globalSetup: ["tests/global-setup.ts"],

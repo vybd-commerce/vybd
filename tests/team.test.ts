@@ -7,7 +7,8 @@ import type { Mail } from "@/lib/core/mail";
 import { agentCtx, personCtx } from "@/lib/core/ctx";
 import { withBrand } from "@/lib/core/tenant";
 import { createBrand } from "@/lib/identity/brands";
-import { acceptInvite, lookupInvite } from "@/lib/identity/team";
+import { canSignIn } from "@/lib/identity/beta";
+import { acceptInvite, hashInviteToken, lookupInvite } from "@/lib/identity/team";
 import { memberCtx } from "@/lib/surfaces/web";
 import { teamView } from "@/lib/surfaces/team";
 import { approvals, registry, runner } from "@/lib/system";
@@ -179,5 +180,55 @@ describe("roles and removal", () => {
     expect(view.members.find((m) => m.userId === member.principalId)?.canRemove).toBe(true);
     expect(view.canInvite).toEqual(["member"]);
     expect((await teamView(member)).canInvite).toEqual([]);
+  });
+});
+
+describe("the shared link", () => {
+  const link = async () => (await teamView(owner)).sharedLink?.url.split("/invite/")[1] ?? null;
+
+  it("lets several people in as members, passes the beta gate, and is never stored or logged", async () => {
+    expect(done(await run("create_invite_link", {}, owner))).toMatchObject({ created: true });
+    const token = (await link())!;
+    expect(done(await run("create_invite_link", {}, owner))).toMatchObject({ created: false });
+    expect(await link()).toBe(token);
+    expect(await lookupInvite(token)).toMatchObject({ brandName: "Team Co", email: null, role: "member", status: "open" });
+    expect(await canSignIn(`t-anyone-${tag}@test.dev`, token)).toBe(true);
+    for (const n of [1, 2]) {
+      const id = await user(`t-shared${n}-${tag}@test.dev`);
+      expect(await acceptInvite(token, id)).toEqual({ brandId, status: "joined" });
+      expect(await acceptInvite(token, id)).toEqual({ brandId, status: "already_member" });
+      expect(await roleOf(id)).toBe("member");
+    }
+    const actions = await withBrand({ brandId, userId: ownerId }, (tx) => tx.select().from(schema.actions).where(eq(schema.actions.tool, "create_invite_link")));
+    expect(JSON.stringify(actions)).not.toContain(token);
+    expect((await teamView(owner)).invites.every((i) => i.email)).toBe(true);
+  });
+
+  it("stops working when the owner resets it, when it expires, and when someone is removed", async () => {
+    const old = (await link())!;
+    done(await run("create_invite_link", { reset: true }, owner));
+    const fresh = (await link())!;
+    expect(fresh).not.toBe(old);
+    const late = await user(`t-late-${tag}@test.dev`);
+    expect((await acceptInvite(old, late)).status).not.toBe("joined");
+    expect(await canSignIn(`t-late2-${tag}@test.dev`, old)).toBe(false);
+
+    expect(await acceptInvite(fresh, late)).toEqual({ brandId, status: "joined" });
+    done(await run("remove_member", { userId: late }, owner));
+    expect(await link()).toBeNull();
+    expect((await acceptInvite(fresh, late)).status).not.toBe("joined");
+    expect(await roleOf(late)).toBeNull();
+
+    done(await run("create_invite_link", {}, owner));
+    const last = (await link())!;
+    await withBrand({ brandId, userId: ownerId }, (tx) => tx.update(schema.invites).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(schema.invites.tokenHash, hashInviteToken(last))));
+    expect(await lookupInvite(last)).toMatchObject({ status: "expired" });
+    expect((await acceptInvite(last, late)).status).toBe("expired");
+  });
+
+  it("is only for the owner and admins; an admin's request waits, and a member can't ask or see it", async () => {
+    expect((await run("create_invite_link", {}, admin)).status).toBe("pending_approval");
+    expect((await run("create_invite_link", {}, member)).status).toBe("denied");
+    expect((await teamView(member)).sharedLink).toBeNull();
   });
 });

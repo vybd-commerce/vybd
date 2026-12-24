@@ -10,6 +10,8 @@ export {
   acceptInvite,
   changeRole,
   createInvite,
+  createSharedInvite,
+  currentSharedInvite,
   hashInviteToken,
   lookupInvite,
   manageableRoles,

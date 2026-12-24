@@ -160,6 +160,8 @@ export const invites = pgTable(
     id: uuid("id").notNull().unique().defaultRandom(),
     brandId: brandId(),
     email: text("email"),
+    /** The brand's one reusable link: no address, members only, never "used". Reset or expiry ends it. */
+    shared: boolean("shared").notNull().default(false),
     role: memberRole("role").notNull().default("member"),
     createdBy: userRef("created_by"),
     expiresAt: timestamp("expires_at").notNull(),
@@ -168,7 +170,10 @@ export const invites = pgTable(
     acceptedBy: userRef("accepted_by"),
     createdAt: created(),
   },
-  (t) => [index("invites_brand_idx").on(t.brandId)],
+  (t) => [
+    index("invites_brand_idx").on(t.brandId),
+    uniqueIndex("invites_shared_live_idx").on(t.brandId).where(sql`${t.shared} and ${t.revokedAt} is null`),
+  ],
 );
 
 export const agents = pgTable(

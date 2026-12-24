@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "@/db";
 import type { Ctx, MemberRole } from "@/lib/contracts";
@@ -54,6 +54,7 @@ export async function openInvites(tx: Tx, brandId: string, at = new Date()) {
     .where(
       and(
         eq(schema.invites.brandId, brandId),
+        eq(schema.invites.shared, false),
         isNull(schema.invites.revokedAt),
         isNull(schema.invites.acceptedAt),
         gt(schema.invites.expiresAt, at),
@@ -120,6 +121,57 @@ export async function createInvite(tx: Tx, ctx: Ctx, input: { email: string; rol
   return { inviteId: invite.id, email, role: input.role, expiresAt: invite.expiresAt, token, resent: replaced.length > 0, brandName: brand.name, invitedBy: inviter ? personName(inviter) : "Someone" };
 }
 
+/**
+ * The shared link's token. It is derived from the invite's id and the server secret, so the team can see the link
+ * again later while the database still holds only a hash. Changing AUTH_SECRET ends every shared link.
+ */
+export function sharedInviteToken(inviteId: string) {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) throw new Error("AUTH_SECRET is not set");
+  return createHmac("sha256", secret).update(`vybd:shared-invite:v1:${inviteId}`).digest("base64url");
+}
+
+/** The brand's live shared link, if it has one. */
+export async function currentSharedInvite(tx: Tx, brandId: string, at = new Date()) {
+  const [inv] = await tx
+    .select({ id: schema.invites.id, tokenHash: schema.invites.tokenHash, expiresAt: schema.invites.expiresAt })
+    .from(schema.invites)
+    .where(and(eq(schema.invites.brandId, brandId), eq(schema.invites.shared, true), isNull(schema.invites.revokedAt), gt(schema.invites.expiresAt, at)));
+  if (!inv) return null;
+  const token = sharedInviteToken(inv.id);
+  return hashInviteToken(token) === inv.tokenHash ? { inviteId: inv.id, token, expiresAt: inv.expiresAt } : null;
+}
+
+async function revokeSharedInvites(tx: Tx, brandId: string, at: Date) {
+  await tx
+    .update(schema.invites)
+    .set({ revokedAt: at })
+    .where(and(eq(schema.invites.brandId, brandId), eq(schema.invites.shared, true), isNull(schema.invites.revokedAt)));
+}
+
+/** One link the whole team can join from, as members, for INVITE_DAYS. Returns the live one unless asked to reset it. */
+export async function createSharedInvite(tx: Tx, ctx: Ctx, input: { reset?: boolean } = {}, at = new Date()) {
+  if (!manageableRoles(ctx.role).includes("member")) throw new ForbiddenError("Only the owner and admins invite people.");
+  if (input.reset && ctx.role !== "owner") throw new ForbiddenError("Only the owner resets the invite link.");
+  // One at a time per brand: two clicks at once give the same link.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`shared-invite:${ctx.brandId}`}))`);
+  const live = input.reset ? null : await currentSharedInvite(tx, ctx.brandId, at);
+  if (live) return { inviteId: live.inviteId, expiresAt: live.expiresAt, created: false };
+  await revokeSharedInvites(tx, ctx.brandId, at);
+  const id = randomUUID();
+  const expiresAt = new Date(at.getTime() + INVITE_DAYS * 86_400_000);
+  await tx.insert(schema.invites).values({
+    id,
+    tokenHash: hashInviteToken(sharedInviteToken(id)),
+    brandId: ctx.brandId,
+    shared: true,
+    role: "member",
+    createdBy: ctx.principalId,
+    expiresAt,
+  });
+  return { inviteId: id, expiresAt, created: true };
+}
+
 export async function revokeInvite(tx: Tx, ctx: Ctx, inviteId: string, at = new Date()) {
   const [inv] = await tx.select().from(schema.invites).where(and(eq(schema.invites.brandId, ctx.brandId), eq(schema.invites.id, inviteId)));
   if (!inv) throw new NotFoundError("That invite doesn't exist.");
@@ -152,6 +204,8 @@ export async function removeMember(tx: Tx, ctx: Ctx, userId: string, at = new Da
   if (m.role === "owner") throw new InvalidStateError("The owner can't be removed.");
   if (!manageableRoles(ctx.role).includes(m.role as InviteRole)) throw new ForbiddenError("Only the owner removes an admin.");
   await tx.delete(schema.members).where(and(eq(schema.members.brandId, ctx.brandId), eq(schema.members.userId, userId)));
+  // They may still have the shared link: end it, or it would let them straight back in.
+  await revokeSharedInvites(tx, ctx.brandId, at);
 
   const closed = await tx
     .select({ approvalId: schema.approvals.id, actionId: schema.actions.id })

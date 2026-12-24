@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { signIn, signOut } from "@/auth";
 import { sanitizeNext } from "@/app/login/safe-next";
@@ -27,6 +28,13 @@ export async function signInWithGoogle(formData: FormData) {
 
 export async function signInWithGitHub(formData: FormData) {
   await signIn("github", { redirectTo: await nextFrom(formData) });
+}
+
+/** From the waitlist: open a pasted invite. Only the token is used, so a link to another site leads nowhere. */
+export async function openInviteAction(formData: FormData) {
+  const pasted = String(formData.get("invite") ?? "").trim();
+  const token = pasted.match(/(?:^|\/invite\/)([\w-]{20,100})(?:[?#].*)?$/)?.[1];
+  redirect(token ? `/invite/${token}` : "/login?waitlist=1&invite=invalid");
 }
 
 /** Signs out, then to sign-in; with a `next` (an invite link, say), sign-in returns there. */

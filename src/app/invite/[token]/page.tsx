@@ -33,7 +33,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
           <>
             <h1 className="mt-10 font-display text-[26px] tracking-[-0.015em]">Join {invite.brandName}</h1>
             <p className="mt-2 text-ink-2">
-              {invite.invitedBy ?? "Someone"} invited {invite.email ?? "you"} to join as {ROLE_WORDS[invite.role]}.
+              {invite.invitedBy ?? "Someone"} invited {invite.email ?? "you"} to join as {ROLE_WORDS[invite.role]}. You&rsquo;ll build it together, each from your own Claude or ChatGPT.
             </p>
             {invite.status !== "open" ? (
               <p role="alert" className="mt-6 rounded-lg bg-subtle px-3 py-2 text-[14px] text-ink-2">
@@ -41,7 +41,7 @@ export default async function InvitePage({ params }: PageProps<"/invite/[token]"
               </p>
             ) : !me ? (
               <Link href={`/login?next=${encodeURIComponent(here)}`} className="press mt-6 inline-flex h-10 items-center rounded-full bg-accent px-5 font-medium text-accent-ink hover:bg-accent-hover">
-                Sign in as {invite.email} to join
+                {invite.email ? `Sign in as ${invite.email} to join` : "Sign in to join"}
               </Link>
             ) : invite.email && me !== invite.email.toLowerCase() ? (
               <div className="mt-6 rounded-lg bg-subtle px-3 py-3 text-[14px] text-ink-2">

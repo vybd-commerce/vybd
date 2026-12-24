@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { timeAgo } from "@/components/workspace/format";
-import { InviteForm, RemoveMember, RevokeInvite, RoleSelect } from "@/components/workspace/team";
+import { InviteForm, RemoveMember, RevokeInvite, RoleSelect, SharedInvite } from "@/components/workspace/team";
 import { requirePrincipal } from "@/lib/session";
 import { memberCtx, ROLE_ABOUT, ROLE_NAMES, teamView } from "@/lib/surfaces";
 
@@ -22,7 +22,8 @@ export default async function TeamPage({ params }: PageProps<"/brands/[brandId]/
         </p>
 
         {view.canInvite.length > 0 && (
-          <div className="mt-8">
+          <div className="mt-8 space-y-4">
+            <SharedInvite brandId={brandId} isOwner={!view.asks} link={view.sharedLink && { url: view.sharedLink.url, days: days(view.sharedLink.expiresAt) }} />
             <InviteForm brandId={brandId} roles={view.canInvite} asks={view.asks} />
           </div>
         )}

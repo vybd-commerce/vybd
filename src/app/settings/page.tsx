@@ -26,7 +26,7 @@ export default async function SettingsPage() {
           <h2 id="connected-agents" className="text-lg font-semibold">Connected agents</h2>
           {agents.length === 0 ? (
             <p className="mt-3 text-ink-2">
-              No agents connected. Your brand’s home page has the address to add to Claude or another AI app.
+              No agents connected. <Link href="/connect" className="font-medium text-ink underline underline-offset-2">Connect Claude, ChatGPT or another AI</Link>.
             </p>
           ) : (
             <ul className="mt-3 space-y-3">

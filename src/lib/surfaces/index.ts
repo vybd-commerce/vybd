@@ -14,3 +14,4 @@ export { pricesView, type PricesView } from "./pricing";
 export { interviewsView, type InterviewsView } from "./interviews";
 export { personasView, type PersonasView } from "./personas";
 export { competitorsView, giveSecondLook, researchCardOf, FIELD_NAMES, type ResearchCard } from "./research";
+export { connectInfo } from "./connect";
