@@ -1,6 +1,6 @@
 # Handoff: getting Vybd to its first testers
 
-For Claude Code (or a person) picking this up on another computer. Branch: `chat-first`. Written 2026-12-23. Delete this file once the beta is live.
+For Claude Code (or a person) picking this up on another computer. Branch: `chat-first`, in the private repo `ashwin2912/vybd`. Written 2026-12-23. Delete this file once the beta is live.
 
 ## The goal
 
@@ -27,7 +27,8 @@ Decided already:
 - The join journey was tried in a real browser with email sign-in. Google sign-in wasn't.
 - The cards were tried in a simulated chat window, never in the real Claude or ChatGPT.
 - The Docker image has never been built, and nothing is deployed.
-- `chat-first` conflicts with `main` in about 10 places. GitHub skips pull-request tests while there are conflicts, and pushes run tests only on `main`.
+- GitHub hasn't run the tests: the workflow runs on pull requests and on pushes to `main`, and this repo has only `chat-first` so far.
+- `chat-first` conflicts with `main` of the public `vybd-commerce/vybd-agent` in about 10 places. **Don't push this branch there:** it contains the code and history of `agent-vybd`, which isn't public.
 
 ## Next steps, in order
 
@@ -37,7 +38,7 @@ Decided already:
 4. Point `app.vybd.ai` at Railway, and verify the sending domain in Resend.
 5. The owner and one teammate try it: invite, join, connect Claude, propose a change, approve it on the card. Then try ChatGPT.
 6. Turn on database and volume backups and test one restore.
-7. Then port from `vybd-agent` `main`: the public feedback page; lanes (grouping the existing `tasks`, not a second list) and readiness; jobs, for Find suppliers only, with Stripe in test mode. New brand tables need row-level security, and all writes go through the runner.
+7. Then port from `main` of `https://github.com/vybd-commerce/vybd-agent`: the public feedback page; lanes (grouping the existing `tasks`, not a second list) and readiness; jobs, for Find suppliers only, with Stripe in test mode. New brand tables need row-level security, and all writes go through the runner.
 8. Invite all the testers.
 
 ## Ask the person first
