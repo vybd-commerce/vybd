@@ -91,7 +91,7 @@ export function SharedInvite({ brandId, link, isOwner }: { brandId: string; link
       {(!link || isOwner) && (
         <form action={action} className="mt-3">
           <input type="hidden" name="brandId" value={brandId} />
-          {link && <input type="hidden" name="reset" value="1" />}
+          {link && <input type="hidden" name="renew" value="1" />}
           <button disabled={pending} className={link ? ghost : primary}>
             {pending ? "Working…" : link ? "Reset link" : isOwner ? "Create link" : "Ask for a link"}
           </button>

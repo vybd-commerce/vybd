@@ -51,7 +51,7 @@ export async function inviteAction(_: TeamFormState, form: FormData): Promise<Te
 /** Create the shared link, or replace it so the old one stops working. The page then shows the link. */
 export async function inviteLinkAction(_: TeamFormState, form: FormData): Promise<TeamFormState> {
   const ctx = await ctxFor(form);
-  const reset = str(form, "reset") === "1";
+  const reset = str(form, "renew") === "1";
   const out = await runner.run("create_invite_link", { reset }, ctx, { idempotencyKey: randomUUID() });
   return result(out, () => (reset ? "New link ready. The old one no longer works." : "Link ready to share."));
 }
