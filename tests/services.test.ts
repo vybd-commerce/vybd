@@ -4,7 +4,8 @@ import { createBrand } from "@/lib/services/brands";
 import { getBrandBrief, updateBrandBrief } from "@/lib/services/brief";
 import { RateLimitError, type Ctx } from "@/lib/services/context";
 import { createSharePage, FEEDBACK_RATE_LIMIT, getFeedback, getPublicPage, submitFeedback } from "@/lib/services/feedback";
-import { approveJob, cancelJob, deliverJob, getJob, markJobPaid, quoteJob } from "@/lib/services/jobs";
+import { DEMO_NAMING } from "@/lib/demo/script";
+import { applyProposedEdit, approveJob, cancelJob, deliverJob, getJob, markJobPaid, quoteJob } from "@/lib/services/jobs";
 import { runTool } from "@/lib/tools";
 import { BRAND_SCOPES } from "@/lib/scopes";
 
@@ -92,6 +93,37 @@ describe("jobs", () => {
     await expect(deliverJob(job.id, { suppliers: [] }, "operator")).rejects.toThrow();
     await cancelJob(ctx, job.id);
     await expect(approveJob(ctx, job.id)).rejects.toThrow(/cancelled/);
+  });
+
+  it("merges sequential naming proposedEdits into the current brief without wiping earlier names", async () => {
+    const brand = await createBrand(ctx, { name: "Naming Merge" });
+    await updateBrandBrief(ctx, brand.id, { nameDirections: ["Halo"] }, "user_edit");
+    const job = await quoteJob(ctx, brand.id, "naming");
+    await approveJob(ctx, job.id);
+    await deliverJob(job.id, DEMO_NAMING, "agent");
+
+    const conv = await db.query.conversations.findFirst({
+      where: (t, { eq }) => eq(t.brandId, brand.id),
+    });
+    const summaryMsg = await db.query.messages.findFirst({
+      where: (t, { and, eq }) => and(eq(t.conversationId, conv!.id), eq(t.role, "assistant")),
+      orderBy: (t, { desc }) => desc(t.createdAt),
+    });
+    expect(summaryMsg?.attachments.proposedEdits?.length).toBeGreaterThanOrEqual(3);
+
+    // Apply direction 1 chip, then direction 2 chip: Halo + direction 1 + direction 2 must all remain.
+    await applyProposedEdit(ctx, summaryMsg!.id, 1);
+    await applyProposedEdit(ctx, summaryMsg!.id, 2);
+    const brief = await getBrandBrief(ctx, brand.id);
+    expect(brief.fields.nameDirections).toEqual([
+      "Halo",
+      "Stillroot",
+      "Quiet Crown",
+      "Soft Root",
+      "Dewdrop Ritual",
+      "Velvet Drop",
+      "Rootwell",
+    ]);
   });
 });
 

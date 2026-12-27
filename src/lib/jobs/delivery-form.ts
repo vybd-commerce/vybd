@@ -20,7 +20,22 @@ function setPath(obj: Obj, path: string, value: unknown) {
 function unsetPath(obj: Obj, path: string) {
   const keys = path.split(".");
   const target = keys.length === 1 ? obj : getPath(obj, keys.slice(0, -1).join("."));
-  if (target && typeof target === "object") delete (target as Obj)[keys.at(-1)!];
+  if (Array.isArray(target) && /^\d+$/.test(keys.at(-1)!)) target[Number(keys.at(-1)!)] = undefined;
+  else if (target && typeof target === "object") delete (target as Obj)[keys.at(-1)!];
+}
+
+function isEmptyRecord(value: unknown): boolean {
+  if (value == null || value === "") return true;
+  if (Array.isArray(value)) return value.every(isEmptyRecord);
+  if (typeof value === "object") return Object.values(value as Obj).every(isEmptyRecord);
+  return false;
+}
+
+function pruneNestedArrays(obj: Obj, nestedArrayKeys: Set<string>) {
+  for (const key of nestedArrayKeys) {
+    const arr = obj[key];
+    if (Array.isArray(arr)) obj[key] = arr.filter((el) => !isEmptyRecord(el));
+  }
 }
 
 function coerce(field: DeliveryField, raw: string) {
@@ -37,7 +52,12 @@ export function prefill(form: DeliveryForm, existing: Obj): { items: Item[]; ext
   const list = Array.isArray(existing[form.listKey]) ? (existing[form.listKey] as Obj[]) : [];
   const items = list.map((r) => ({
     base: r,
-    values: Object.fromEntries(form.itemFields.map((f) => [f.key, r[f.key] == null ? "" : String(r[f.key])])),
+    values: Object.fromEntries(
+      form.itemFields.map((f) => {
+        const v = getPath(r, f.key);
+        return [f.key, v == null ? "" : String(v)];
+      }),
+    ),
   }));
   while (items.length < form.minItems) items.push(emptyItem(form));
   const extras = Object.fromEntries(
@@ -51,6 +71,12 @@ export function prefill(form: DeliveryForm, existing: Obj): { items: Item[]; ext
 
 /** The result to deliver: what the form shows, laid over what it was prefilled from. A cleared extra field or number is removed. */
 export function buildResult(form: DeliveryForm, existing: Obj, items: Item[], extras: Row): Obj {
+  const nestedArrayKeys = new Set(
+    form.itemFields.map((f) => f.key.split(".")).filter((parts) => parts.length >= 2 && /^\d+$/.test(parts[1])).map((parts) => parts[0]),
+  );
+  const extraArrayKeys = new Set(
+    form.extraFields.map((f) => f.key.split(".")).filter((parts) => parts.length >= 2 && /^\d+$/.test(parts[1])).map((parts) => parts[0]),
+  );
   const result: Obj = {
     ...structuredClone(existing),
     [form.listKey]: items.map((r) => {
@@ -58,9 +84,10 @@ export function buildResult(form: DeliveryForm, existing: Obj, items: Item[], ex
       for (const f of form.itemFields) {
         const v = coerce(f, r.values[f.key] ?? "");
         // A cleared number is omitted, not null (z.coerce.number() would read null as 0).
-        if (v !== null) item[f.key] = v;
-        else delete item[f.key];
+        if (v !== null) setPath(item, f.key, v);
+        else unsetPath(item, f.key);
       }
+      pruneNestedArrays(item, nestedArrayKeys);
       return item;
     }),
   };
@@ -69,5 +96,6 @@ export function buildResult(form: DeliveryForm, existing: Obj, items: Item[], ex
     if (v !== null && v !== "") setPath(result, f.key, v);
     else unsetPath(result, f.key);
   }
+  pruneNestedArrays(result, extraArrayKeys);
   return result;
 }

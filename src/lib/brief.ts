@@ -93,3 +93,16 @@ export function formatValue(value: unknown): string {
   if (Array.isArray(value)) return value.join(", ");
   return typeof value === "string" ? value : "";
 }
+
+/** Merge name additions into an existing list without case-insensitive duplicates. */
+export function mergeUniqueNames(existing: string[], additions: string[]): string[] {
+  const seen = new Set(existing.map((n) => n.toLowerCase()));
+  const merged = [...existing];
+  for (const name of additions) {
+    if (!seen.has(name.toLowerCase())) {
+      seen.add(name.toLowerCase());
+      merged.push(name);
+    }
+  }
+  return merged;
+}
