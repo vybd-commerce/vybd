@@ -92,9 +92,12 @@ export const namingResultSchema = z
       const byLower = new Map(
         res.directions.flatMap((d) => d.candidates.map((c) => [c.name.toLowerCase(), c] as const)),
       );
-      return res.topPicks.every((p) => byLower.has(p.toLowerCase()));
+      return res.topPicks.every((p) => {
+        const match = byLower.get(p.toLowerCase());
+        return Boolean(match && match.conflictCheck.status !== "conflict_found");
+      });
     },
-    { message: "Every topPicks entry must match one of the candidates", path: ["topPicks"] },
+    { message: "topPicks must match non-conflicting candidates", path: ["topPicks"] },
   );
 export type NamingResult = z.infer<typeof namingResultSchema>;
 
@@ -119,10 +122,10 @@ Deliver:
    - rationale: why it fits the direction and customer
    - domainHint: the exact .com domain, status ("likely_available", "likely_taken", or "uncertain"), and a brief note from search
    - conflictCheck: obvious-conflict check in the product category ("none_obvious", "possible_conflict", or "conflict_found"), a clear note, and sourceUrl if an existing brand was found
-3. topPicks: 1 to 3 exact candidate names from above that you recommend shortlisting (consistent with recommendation).
+3. topPicks: 1 to 3 exact candidate names from above that you recommend shortlisting (consistent with recommendation, never conflict_found).
 4. recommendation: top 2 to 3 candidates to shortlist and why.
-4. disclaimer: must clearly state that domain hints and conflict checks are informational only and are NOT legal advice or a formal trademark clearance search.
-5. sources: pages checked.
+5. disclaimer: must clearly state that domain hints and conflict checks are informational only and are NOT legal advice or a formal trademark clearance search.
+6. sources: pages checked.
 
 The founder chooses the shortlist. Don't describe any name as already adopted.
 
@@ -188,18 +191,6 @@ const candidateFields: DeliveryField[] = [0, 1, 2, 3].flatMap((ci): DeliveryFiel
   { key: `candidates.${ci}.conflictCheck.note`, label: `Candidate ${ci + 1} conflict note` },
 ]);
 
-function mergeNames(existing: string[], additions: string[]) {
-  const seen = new Set(existing.map((n) => n.toLowerCase()));
-  const merged = [...existing];
-  for (const name of additions) {
-    if (!seen.has(name.toLowerCase())) {
-      seen.add(name.toLowerCase());
-      merged.push(name);
-    }
-  }
-  return merged;
-}
-
 export const naming: JobTypeDef<NamingSpec, NamingResult> = {
   type: "naming",
   title: "Naming",
@@ -246,24 +237,26 @@ export const naming: JobTypeDef<NamingSpec, NamingResult> = {
     ],
   },
   run: (spec, helpers) => (demoMode() ? demoNaming(helpers) : runNaming(spec, helpers)),
-  summarize: (result, brief) => {
+  summarize: (result) => {
     const all = result.directions.flatMap((d) => d.candidates);
-    const byLower = new Map(all.map((c) => [c.name.toLowerCase(), c.name] as const));
-    const topPicks = result.topPicks.map((p) => byLower.get(p.toLowerCase()) ?? p);
-    const existing = brief.nameDirections ?? [];
-    const topMerged = mergeNames(existing, topPicks);
-    const topKey = JSON.stringify(topMerged);
+    const nonConflictingByLower = new Map(
+      all.filter((c) => c.conflictCheck.status !== "conflict_found").map((c) => [c.name.toLowerCase(), c.name] as const),
+    );
+    const topPicks = result.topPicks
+      .map((p) => nonConflictingByLower.get(p.toLowerCase()))
+      .filter((n): n is string => Boolean(n));
+    const topKey = JSON.stringify(topPicks);
     return {
       content: `Your naming candidates are ready: ${all.length} names across ${result.directions.length} directions (${result.directions.map((d) => d.name).join(", ")}).\n\n${result.recommendation}\n\nNote: ${result.disclaimer}\n\nOpen the Jobs tab to shortlist names directly into your brief, or apply a direction below.`,
       proposedEdits: [
-        { label: `Shortlist top picks (${topPicks.join(", ")})`, patch: { nameDirections: topMerged } },
+        ...(topPicks.length ? [{ label: `Shortlist top picks (${topPicks.join(", ")})`, patch: { nameDirections: topPicks } }] : []),
         ...result.directions
           .flatMap((d) => {
             const safeNames = d.candidates.filter((c) => c.conflictCheck.status !== "conflict_found").map((c) => c.name);
             if (safeNames.length === 0) return [];
-            return [{ label: `Shortlist ${d.name}`, patch: { nameDirections: mergeNames(existing, safeNames) } }];
+            return [{ label: `Shortlist ${d.name}`, patch: { nameDirections: safeNames } }];
           })
-          .filter((e) => JSON.stringify(e.patch.nameDirections) !== topKey),
+          .filter((e) => !topPicks.length || JSON.stringify(e.patch.nameDirections) !== topKey),
       ],
     };
   },

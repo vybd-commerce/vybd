@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { DEMO_NAMING } from "@/lib/demo/script";
+import { buildResult, prefill } from "@/lib/jobs/delivery-form";
 import { buildNamingPrompt, naming } from "@/lib/jobs/naming";
 import { jobType } from "@/lib/jobs/registry";
 import type { JobView } from "@/lib/services/jobs";
@@ -15,7 +16,7 @@ vi.mock("@/app/actions", () => ({
   updateJobSpecAction: vi.fn(),
 }));
 
-import { JobsTab } from "@/components/jobs-tab";
+import { JobsTab, nextShortlistOnBriefChange } from "@/components/jobs-tab";
 
 describe("naming job type (R6)", () => {
   it("is registered and validates 8-12 unique candidates with a not-legal-advice disclaimer", () => {
@@ -74,7 +75,7 @@ describe("naming job type (R6)", () => {
     badDomain.directions[0].candidates[0].domainHint.domain = "https://stillroot.io";
     expect(def.resultSchema.safeParse(badDomain).success).toBe(false);
 
-    // topPicks must match actual candidates
+    // topPicks must match non-conflicting candidates
     expect(
       def.resultSchema.safeParse({
         ...DEMO_NAMING,
@@ -82,8 +83,23 @@ describe("naming job type (R6)", () => {
       }).success,
     ).toBe(false);
 
-    expect(def.deliveryForm.listKey).toBe("directions");
-    expect(def.deliveryForm.itemFields.some((f) => f.key === "candidates.0.name")).toBe(true);
+    const conflictPick = structuredClone(DEMO_NAMING);
+    conflictPick.directions[0].candidates[0].conflictCheck.status = "conflict_found" as never;
+    expect(def.resultSchema.safeParse(conflictPick).success).toBe(false);
+
+    // Delivery form round-trips DEMO_NAMING (3 candidates per direction) and clearing a topPick leaves no hole
+    const { items, extras } = prefill(def.deliveryForm, DEMO_NAMING as unknown as Record<string, unknown>);
+    const rebuilt = buildResult(def.deliveryForm, DEMO_NAMING as unknown as Record<string, unknown>, items, extras);
+    expect(def.resultSchema.safeParse(rebuilt).success).toBe(true);
+
+    const twoPicks = buildResult(
+      def.deliveryForm,
+      DEMO_NAMING as unknown as Record<string, unknown>,
+      items,
+      { ...extras, "topPicks.2": "" },
+    );
+    expect(def.resultSchema.safeParse(twoPicks).success).toBe(true);
+    expect((twoPicks as { topPicks: string[] }).topPicks).toEqual(["Stillroot", "Serein Oil"]);
   });
 
   it("drafts spec from brief nameDirections and builds prompt + host researchTask with claims", () => {
@@ -115,15 +131,15 @@ describe("naming job type (R6)", () => {
     expect(task.brief).toContain("Avoid clinical words");
   });
 
-  it("summarizes results using topPicks, merges with existing brief names, excludes conflict_found chips, and renders shortlist UI", () => {
+  it("summarizes results using topPicks, excludes conflict_found chips, resyncs external brief changes, and renders shortlist UI", () => {
     const summary = naming.summarize(DEMO_NAMING, { nameDirections: ["Custom Idea"] });
     expect(summary.content).toContain("9 names across 3 directions");
     expect(summary.content).toContain("not legal advice");
     expect(summary.proposedEdits?.[0]?.patch).toEqual({
-      nameDirections: ["Custom Idea", "Stillroot", "Serein Oil", "Soft Root"],
+      nameDirections: ["Stillroot", "Serein Oil", "Soft Root"],
     });
 
-    // conflict_found candidates are excluded from direction chips (and omitted if all conflict)
+    // conflict_found candidates are excluded from both topPicks and direction chips
     const withConflict = structuredClone(DEMO_NAMING);
     withConflict.directions[0].candidates.forEach((c) => {
       c.conflictCheck.status = "conflict_found" as never;
@@ -131,8 +147,14 @@ describe("naming job type (R6)", () => {
     withConflict.directions[1].candidates[0].conflictCheck.status = "conflict_found" as never;
     const conflictSummary = naming.summarize(withConflict, {});
     expect(conflictSummary.proposedEdits?.some((e) => e.label === "Shortlist Calm botanical ritual")).toBe(false);
+    const topChip = conflictSummary.proposedEdits?.find((e) => e.label.startsWith("Shortlist top picks"));
+    expect((topChip?.patch as { nameDirections: string[] }).nameDirections).toEqual(["Serein Oil"]);
     const refillChip = conflictSummary.proposedEdits?.find((e) => e.label === "Shortlist Refillable vessel");
     expect((refillChip?.patch as { nameDirections: string[] }).nameDirections).not.toContain("Dewdrop Ritual");
+
+    // External brief changes resync when there are no unsaved edits, and preserve unsaved edits when dirty
+    expect(nextShortlistOnBriefChange([], [], ["Stillroot", "Serein Oil"], false)).toEqual(["Stillroot", "Serein Oil"]);
+    expect(nextShortlistOnBriefChange(["Quiet Crown"], [], ["Stillroot"], false)).toEqual(["Quiet Crown"]);
 
     const now = new Date("2026-12-21T00:00:00Z");
     const job: JobView = {

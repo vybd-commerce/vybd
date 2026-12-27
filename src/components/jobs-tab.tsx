@@ -253,6 +253,16 @@ const CONFLICT_STATUS_LABEL = {
   conflict_found: "Conflict found",
 } as const;
 
+export function nextShortlistOnBriefChange(
+  shortlist: string[],
+  prevList: string[],
+  matchedInitial: string[],
+  pending: boolean,
+): string[] {
+  const dirty = shortlist.length !== prevList.length || shortlist.some((n, i) => n !== prevList[i]);
+  return !dirty && !pending ? matchedInitial : shortlist;
+}
+
 function NamingResultView({
   result,
   brandId,
@@ -274,10 +284,11 @@ function NamingResultView({
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const dirty = shortlist.length !== matchedInitial.length || shortlist.some((n, i) => n !== matchedInitial[i]);
+  const prevList = prevKey ? prevKey.split("\0") : [];
   if (initialKey !== prevKey) {
     setPrevKey(initialKey);
-    if (!dirty && !pending) setShortlist(matchedInitial);
+    const nextList = nextShortlistOnBriefChange(shortlist, prevList, matchedInitial, pending);
+    if (nextList !== shortlist) setShortlist(nextList);
   }
 
   const toggle = (name: string) => {

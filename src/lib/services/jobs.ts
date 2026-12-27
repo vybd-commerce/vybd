@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNull, sql as dsql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema, type Transaction } from "@/db";
-import { briefFieldsSchema } from "@/lib/brief";
+import { briefFieldsSchema, mergeUniqueNames } from "@/lib/brief";
 import { canTransition, reachedStepIndex, jobType } from "@/lib/jobs/registry";
 import type { JobStatus, JobTypeDef } from "@/lib/jobs/types";
 import type { ProductView } from "@/lib/products";
@@ -566,7 +566,14 @@ export async function applyProposedEdit(ctx: Ctx, messageId: string, index: numb
     await builder().acceptProposal(actAs, builderBrandId, edit.builderProposalId);
     await pullBrief(brandId);
   } else {
-    await updateBrandBrief(ctx, brandId, briefFieldsSchema.parse(edit.patch), "job");
+    const patch = briefFieldsSchema.parse(edit.patch);
+    if (patch.nameDirections) {
+      const brief = await latestBrief(brandId);
+      if (brief.fields.nameDirections?.length) {
+        patch.nameDirections = mergeUniqueNames(brief.fields.nameDirections, patch.nameDirections);
+      }
+    }
+    await updateBrandBrief(ctx, brandId, patch, "job");
   }
   return withMemberBrandLock(ctx, brandId, async (tx) => {
     const current = await tx.query.messages.findFirst({ where: eq(schema.messages.id, messageId) });
