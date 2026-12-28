@@ -61,6 +61,7 @@ describe("listing", () => {
       "interview_guide",
       "list_beliefs",
       "list_brands",
+      "list_businesses",
       "list_drafts",
       "list_insights",
       "list_knowledge",

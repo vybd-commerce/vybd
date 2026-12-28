@@ -16,7 +16,14 @@ export async function createBrandAction(_: FormState, form: FormData): Promise<F
   const name = String(form.get("name") ?? "").trim();
   if (!name) return { error: "Give your brand a name." };
   if (name.length > 100) return { error: "Keep the name under 100 characters." };
-  const brand = await createBrand(userId, { name });
+  const businessId = String(form.get("businessId") ?? "") || undefined;
+  let brand: { id: string };
+  try {
+    brand = await createBrand(userId, { name, businessId });
+  } catch (err) {
+    if (err instanceof ForbiddenError) return { error: "You can't add brands to that business." };
+    throw err;
+  }
   redirect(`/brands/${brand.id}`);
 }
 

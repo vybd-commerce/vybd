@@ -4,7 +4,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { isDestructive, TOOL_TITLES, type Ctx, type MemberRole, type ToolOutcome } from "@/lib/contracts";
 import { appUrl, rateLimit, redactSecrets } from "@/lib/core";
-import { createBrand, listBrands } from "@/lib/identity";
+import { createBrand, listBrands, listBusinesses } from "@/lib/identity";
 import { INTERVIEW_METHOD_BRIEF } from "@/lib/knowledge";
 import { registry, runner } from "@/lib/system";
 import { registerCards } from "./cards";
@@ -107,6 +107,20 @@ export function createMcpServer(p: McpPrincipal) {
     );
   }
 
+  if (p.scopes.includes("brand:read")) {
+    server.registerTool(
+      "list_businesses",
+      {
+        title: "List your businesses",
+        description:
+          "List the businesses this person is on, with their role and the brands in each. A business holds one or more brands and has one team.",
+        inputSchema: {},
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+      },
+      async () => ({ content: [{ type: "text" as const, text: JSON.stringify(await listBusinesses(p.userId), null, 2) }] }),
+    );
+  }
+
   /** The brand a call is about: the one named, or their only one. */
   async function pickBrand(requested: string | undefined) {
     const list = await myBrands();
@@ -134,15 +148,27 @@ export function createMcpServer(p: McpPrincipal) {
         title: "Start a new brand",
         description:
           "Start a brand from someone's idea. They become its owner, and it saves at once. Use it when they want to begin something new, not to join a teammate's brand. " +
+          "Without businessId it starts a new business of its own; to add a brand to a business they run, pass its id from list_businesses. " +
           "Returns the interview method to follow next.",
-        inputSchema: { name: z.string().trim().min(1).max(100).describe("The brand's name, or a short working name from the idea.") },
+        inputSchema: {
+          name: z.string().trim().min(1).max(100).describe("The brand's name, or a short working name from the idea."),
+          businessId: z.string().uuid().optional().describe("A business from list_businesses that this person owns or is an admin of."),
+        },
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       },
-      async ({ name }) => {
+      async ({ name, businessId }) => {
         // A retry, or the same idea twice, continues the brand they have.
         const same = (await myBrands()).find((b) => b.role === "owner" && b.name.toLowerCase() === name.toLowerCase());
         if (!same && !(await rateLimit(`create-brand:${p.userId}`, 5, 3600)).ok) return error("That's a lot of new brands at once. Try again in an hour.");
-        const brand = same ?? (await createBrand(p.userId, { name }, { kind: "agent", id: `mcp:${p.clientId}` }));
+        let brand: { id: string; name: string } | undefined = same;
+        if (!brand) {
+          try {
+            brand = await createBrand(p.userId, { name, businessId }, { kind: "agent", id: `mcp:${p.clientId}` });
+          } catch (err) {
+            if ((err as { status?: number }).status === 403) return error("This person can't add brands to that business. Call list_businesses.");
+            throw err;
+          }
+        }
         brands = null;
         return {
           content: [

@@ -120,8 +120,44 @@ export const verificationTokens = pgTable(
 const userRef = (name: string) => text(name).references(() => users.id, { onDelete: "set null" });
 const created = () => timestamp("created_at").notNull().defaultNow();
 
+/**
+ * A business: the top level an account works on. It holds one or more brands, a team and, once linked, its brain
+ * space (the `biz_…` id the WhatsApp bot writes to). Protected by row-level security (drizzle/0033_businesses.sql):
+ * a person sees the businesses they belong to, and inside a brand, that brand's business.
+ */
+export const businesses = pgTable("businesses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: text("name").notNull(),
+  /** The business's space in the brain service, once linked. */
+  brainSpaceId: text("brain_space_id").unique(),
+  createdBy: userRef("created_by"),
+  createdAt: created(),
+});
+
+/**
+ * The business's team. Joining a business adds the person to each of its brands (members), so brand row-level
+ * security stays the one source of brand access.
+ */
+export const businessMembers = pgTable(
+  "business_members",
+  {
+    businessId: uuid("business_id")
+      .notNull()
+      .references(() => businesses.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: memberRole("role").notNull().default("member"),
+    joinedAt: timestamp("joined_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.businessId, t.userId] }), index("business_members_user_idx").on(t.userId)],
+);
+
 export const brands = pgTable("brands", {
   id: uuid("id").primaryKey().defaultRandom(),
+  businessId: uuid("business_id")
+    .notNull()
+    .references(() => businesses.id, { onDelete: "restrict" }),
   name: text("name").notNull(),
   slug: text("slug").notNull().unique(),
   stage: brandStage("stage").notNull().default("shape"),

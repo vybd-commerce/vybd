@@ -3,7 +3,8 @@
 import { useActionState } from "react";
 import { createBrandAction, type FormState } from "@/app/brands/actions";
 
-export function CreateBrandForm() {
+/** Businesses the person can add a brand to (owner or admin). With none, the brand starts a business of its own. */
+export function CreateBrandForm({ businesses = [], businessId }: { businesses?: { id: string; name: string }[]; businessId?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createBrandAction, { error: null });
   return (
     <form action={action} className="mt-8 space-y-3">
@@ -20,6 +21,23 @@ export function CreateBrandForm() {
           className="h-11 w-full rounded-lg border border-line bg-bg px-3 text-[15px] outline-none focus:border-focus"
         />
       </label>
+      {businesses.length > 0 && (
+        <label className="block">
+          <span className="mb-1.5 block text-[13px] text-ink-2">Business</span>
+          <select
+            name="businessId"
+            defaultValue={businessId ?? ""}
+            className="h-11 w-full rounded-lg border border-line bg-bg px-3 text-[15px] outline-none focus:border-focus"
+          >
+            <option value="">A new business</option>
+            {businesses.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {state.error && (
         <p role="alert" className="text-[13px] text-danger">
           {state.error}
