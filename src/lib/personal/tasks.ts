@@ -3,6 +3,7 @@ import { aliasedTable, and, asc, desc, eq, inArray, or, sql, type SQL } from "dr
 import { schema, type Tx } from "@/db";
 import { MAX_DELEGATION_DEPTH, type ActorKind, type Ctx } from "@/lib/contracts";
 import { InvalidStateError, NotFoundError } from "@/lib/core";
+import { laneByKey } from "./lanes";
 
 /**
  * M4: tasks. Each task is on one person's list (the assignee) and was given by someone (the creator), often the
@@ -29,6 +30,7 @@ export interface TaskRow {
   updatedAt: Date;
   doneAt: Date | null;
   parentId: string | null;
+  lane: { key: string; title: string } | null;
   createdBy: { id: string | null; name: string };
   assignee: { id: string | null; name: string };
 }
@@ -51,6 +53,8 @@ const select = {
   updatedAt: t.updatedAt,
   doneAt: t.doneAt,
   parentId: t.parentId,
+  laneKey: schema.lanes.key,
+  laneTitle: schema.lanes.title,
   createdById: t.createdBy,
   createdByName: nameOf(giver),
   assigneeId: t.assigneeId,
@@ -72,6 +76,7 @@ function shape(r: Raw): TaskRow {
     updatedAt: r.updatedAt as Date,
     doneAt: r.doneAt as Date | null,
     parentId: r.parentId as string | null,
+    lane: r.laneKey ? { key: r.laneKey as string, title: r.laneTitle as string } : null,
     createdBy: { id: r.createdById as string | null, name: (r.createdByName as string | null) ?? "Someone who left" },
     assignee: { id: r.assigneeId as string | null, name: (r.assigneeName as string | null) ?? "Someone who left" },
   };
@@ -83,6 +88,7 @@ function query(tx: Tx, where: SQL | undefined) {
     .from(t)
     .leftJoin(giver, eq(giver.id, t.createdBy))
     .leftJoin(doer, eq(doer.id, t.assigneeId))
+    .leftJoin(schema.lanes, eq(schema.lanes.id, t.laneId))
     .where(where);
 }
 
@@ -110,6 +116,8 @@ export interface NewTask {
   assigneeId?: string;
   /** The task this one is handed on from, or is a part of. */
   parentId?: string;
+  /** The lane it belongs to, by key. Default: the lane of the task it's handed on from, if any. */
+  laneKey?: string;
 }
 
 /** Hand-offs so far plus this one: giving work to someone else counts, putting it on your own list doesn't. */
@@ -126,6 +134,7 @@ export async function createTask(tx: Tx, ctx: Pick<Ctx, "brandId" | "principalId
   const parent = task.parentId ? await getTask(tx, ctx, task.parentId) : null;
   if (parent && parent.status !== "open") throw new InvalidStateError(`"${parent.title}" is ${parent.status}; hand on work from an open task.`);
   const depth = depthFor(parent?.depth ?? null, assigneeId !== ctx.principalId);
+  const lane = task.laneKey ? await laneByKey(tx, ctx, task.laneKey) : null;
   if (depth > MAX_DELEGATION_DEPTH) {
     throw new InvalidStateError(`This work has already been handed on ${MAX_DELEGATION_DEPTH} times, the most allowed. Do it yourself, or ask whoever gave it to you.`);
   }
@@ -140,6 +149,7 @@ export async function createTask(tx: Tx, ctx: Pick<Ctx, "brandId" | "principalId
       assigneeId,
       createdVia: ctx.actor.kind === "person" ? "person" : "agent",
       parentId: parent?.id ?? null,
+      laneId: lane?.id ?? (parent ? sql`(select lane_id from tasks where id = ${parent.id})` : null),
       depth,
     })
     .returning({ id: t.id });
@@ -151,6 +161,8 @@ export interface TaskChange {
   notes?: string;
   dueOn?: string | null;
   status?: TaskStatus;
+  /** Move it to a lane, by key; null takes it out of its lane. */
+  laneKey?: string | null;
   /** The version read; a change made against an older one is refused. */
   baseVersion?: number;
 }
@@ -165,6 +177,10 @@ export async function updateTask(tx: Tx, ctx: Pick<Ctx, "brandId">, id: string, 
   if (change.title !== undefined && change.title.trim() && change.title.trim() !== cur.title) set.title = change.title.trim();
   if (change.notes !== undefined && change.notes.trim() !== cur.notes) set.notes = change.notes.trim();
   if (change.dueOn !== undefined && (change.dueOn ?? null) !== cur.dueOn) set.dueOn = change.dueOn ?? null;
+  if (change.laneKey !== undefined) {
+    const laneId = change.laneKey === null ? null : (await laneByKey(tx, ctx, change.laneKey)).id;
+    if (laneId !== cur.laneId) set.laneId = laneId;
+  }
   if (change.status !== undefined && change.status !== cur.status) {
     set.status = change.status;
     set.doneAt = change.status === "done" ? new Date() : null;
@@ -185,7 +201,7 @@ export async function updateTask(tx: Tx, ctx: Pick<Ctx, "brandId">, id: string, 
 export async function listTasks(
   tx: Tx,
   ctx: Pick<Ctx, "brandId" | "principalId">,
-  opts: { list?: TaskList; status?: TaskStatus | "any"; limit?: number; offset?: number } = {},
+  opts: { list?: TaskList; status?: TaskStatus | "any"; laneKey?: string; limit?: number; offset?: number } = {},
 ) {
   const me = ctx.principalId;
   const list = opts.list ?? "mine";
@@ -196,7 +212,8 @@ export async function listTasks(
         ? and(eq(t.createdBy, me), sql`${t.assigneeId} is distinct from ${me}`)
         : or(eq(t.assigneeId, me), eq(t.createdBy, me));
   const status = opts.status ?? "open";
-  const where = and(eq(t.brandId, ctx.brandId), who, status === "any" ? undefined : eq(t.status, status));
+  const lane = opts.laneKey ? await laneByKey(tx, ctx, opts.laneKey) : null;
+  const where = and(eq(t.brandId, ctx.brandId), who, status === "any" ? undefined : eq(t.status, status), lane ? eq(t.laneId, lane.id) : undefined);
   const rows = await query(tx, where)
     .orderBy(
       sql`case ${t.status} when 'open' then 0 when 'done' then 1 else 2 end`,

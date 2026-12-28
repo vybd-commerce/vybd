@@ -527,6 +527,26 @@ export const taskStatus = pgEnum("task_status", ["open", "done", "cancelled"]);
  * person. Only the people on a task see it (row-level security, migration 0021). A task handed on from another
  * points at it (parent_id); depth counts the hand-offs, at most MAX_DELEGATION_DEPTH.
  */
+/**
+ * Lanes: the brand's work split into areas (positioning, research, …) that one teammate owns at a time. The lane
+ * and its owner are seen by the whole team; the tasks in it stay private to the people on each task, and the team
+ * sees only how many are open and done (lane_task_counts(), migration 0036). Every brand starts with DEFAULT_LANES.
+ */
+export const lanes = pgTable(
+  "lanes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    key: text("key").notNull(),
+    title: text("title").notNull(),
+    /** Null while nobody has claimed the lane. */
+    ownerId: userRef("owner_id"),
+    position: integer("position").notNull().default(0),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex("lanes_brand_key_idx").on(t.brandId, t.key)],
+);
+
 export const tasks = pgTable(
   "tasks",
   {
@@ -541,6 +561,8 @@ export const tasks = pgTable(
     createdVia: actorKind("created_via").notNull().default("person"),
     dueOn: date("due_on", { mode: "string" }),
     parentId: uuid("parent_id").references((): AnyPgColumn => tasks.id, { onDelete: "set null" }),
+    /** The lane this task is part of, if any. */
+    laneId: uuid("lane_id").references(() => lanes.id, { onDelete: "set null" }),
     depth: integer("depth").notNull().default(0),
     version: integer("version").notNull().default(1),
     doneAt: timestamp("done_at"),
@@ -551,6 +573,7 @@ export const tasks = pgTable(
     index("tasks_assignee_idx").on(t.brandId, t.assigneeId, t.status),
     index("tasks_creator_idx").on(t.brandId, t.createdBy, t.status),
     index("tasks_parent_idx").on(t.parentId),
+    index("tasks_lane_idx").on(t.brandId, t.laneId, t.status),
   ],
 );
 

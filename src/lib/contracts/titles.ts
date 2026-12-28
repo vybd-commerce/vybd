@@ -91,6 +91,9 @@ export const TOOL_TITLES: Record<string, string> = {
   respond_request: "Answer a contributor's request",
   choose_applicant: "Choose a contributor",
   find_partners: "Find partners",
+  list_lanes: "See the lanes",
+  claim_lane: "Take on a lane",
+  release_lane: "Give back a lane",
 };
 
 /** Tools that remove something for good. Edits aren't here: the earlier version is kept. */

@@ -69,6 +69,7 @@ describe("listing", () => {
       "list_insights",
       "list_jobs",
       "list_knowledge",
+      "list_lanes",
       "list_price_plans",
       "list_research",
       "list_tasks",

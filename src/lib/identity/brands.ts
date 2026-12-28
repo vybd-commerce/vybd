@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { schema } from "@/db";
-import type { Actor } from "@/lib/contracts";
+import { DEFAULT_LANES, type Actor } from "@/lib/contracts";
 import { ForbiddenError, audit, withNewBrand, withUser } from "@/lib/core";
 
 function slugify(name: string) {
@@ -56,6 +56,7 @@ export async function createBrand(
       .values({ brandId: id, kind: "brand", name: `${name} agent` })
       .returning({ id: schema.agents.id });
     await tx.insert(schema.briefVersions).values({ brandId: id, version: 1, fields: {}, source: "user_edit", authorId: userId });
+    await tx.insert(schema.lanes).values(DEFAULT_LANES.map((l, position) => ({ brandId: id, ...l, position })));
     await audit(tx, {
       brandId: id,
       principalId: userId,

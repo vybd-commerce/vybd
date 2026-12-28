@@ -150,7 +150,37 @@ export function NoteActions({ brandId, note, canShare, canChooseRestricted, isOw
 
 type Person = { userId: string; name: string; you: boolean };
 
-export function NewTask({ brandId, team, delegateNote }: { brandId: string; team: Person[]; delegateNote: string | null }) {
+type LaneLite = { key: string; title: string; owner: { id: string; name: string } | null; you: boolean; open: number; done: number };
+
+/** One lane: who owns it, its counts across the team, and Take / Give back. */
+export function LaneCard({ brandId, lane, canFree, href, current }: { brandId: string; lane: LaneLite; canFree: boolean; href: string; current: boolean }) {
+  const [state, action, pending] = useActionState(taskAction, initial);
+  const op = !lane.owner ? "claim" : lane.you || canFree ? "release" : null;
+  return (
+    <li className={`flex flex-col rounded-2xl border p-3 ${current ? "border-ink" : "border-line"}`}>
+      <a href={href} aria-current={current ? "true" : undefined} className="text-[15px] font-medium text-ink hover:underline">
+        {lane.title}
+      </a>
+      <p className="mt-0.5 text-[13px] text-ink-2">{lane.owner ? (lane.you ? "You own it" : lane.owner.name) : "Nobody yet"}</p>
+      <p className="mt-0.5 font-mono text-[12px] text-ink-3">
+        {lane.open} open · {lane.done} done
+      </p>
+      {op && (
+        <form action={action} className="mt-2">
+          <input type="hidden" name="brandId" value={brandId} />
+          <input type="hidden" name="op" value={op} />
+          <input type="hidden" name="laneKey" value={lane.key} />
+          <button disabled={pending} className={op === "claim" ? ghost : quiet}>
+            {op === "claim" ? "Take it on" : lane.you ? "Give back" : "Free it"}
+          </button>
+        </form>
+      )}
+      <Message state={state} />
+    </li>
+  );
+}
+
+export function NewTask({ brandId, team, delegateNote, lanes = [], laneKey = null }: { brandId: string; team: Person[]; delegateNote: string | null; lanes?: LaneLite[]; laneKey?: string | null }) {
   const [state, action, pending] = useActionState(taskAction, initial);
   const ref = useResetOnSuccess(state);
   const me = team.find((p) => p.you)?.userId ?? "";
@@ -195,6 +225,21 @@ export function NewTask({ brandId, team, delegateNote }: { brandId: string; team
           </label>
           <input id="task-due" name="dueOn" type="date" className={`${input} mt-1`} />
         </div>
+        {lanes.length > 0 && (
+          <div className="sm:col-span-2">
+            <label htmlFor="task-lane" className="text-[13px] font-medium text-ink-2">
+              Lane (optional)
+            </label>
+            <select id="task-lane" name="laneKey" defaultValue={laneKey ?? ""} className={`${input} mt-1`}>
+              <option value="">No lane</option>
+              {lanes.map((l) => (
+                <option key={l.key} value={l.key}>
+                  {l.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
       {forSomeoneElse && delegateNote && <p className="mt-2 text-[13px] text-ink-2">{delegateNote}</p>}
       <div className="mt-3 flex flex-wrap items-center gap-3">
