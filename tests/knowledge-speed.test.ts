@@ -24,8 +24,12 @@ import { runner } from "@/lib/system";
 const ITEMS = 10_000;
 const CHUNKS_PER_ITEM = 2;
 const WORDS_PER_CHUNK = 170; // about 1,100 characters, like a real passage
-/** 95th-percentile budgets, in ms. Generous for a laptop; the point is to catch a change that makes search slow. */
-const BUDGET = { query: 50, tool: 100, mcp: 150 };
+/**
+ * 95th-percentile budgets, in ms. Generous for a laptop; the point is to catch a change that makes search slow.
+ * Shared CI runners are about 2x slower than a laptop (107 ms against 50 ms on GitHub, 2026-12-28), so CI gets 3x.
+ */
+const SCALE = process.env.CI ? 3 : 1;
+const BUDGET = { query: 50 * SCALE, tool: 100 * SCALE, mcp: 150 * SCALE };
 
 const OWNER_URL = process.env.TEST_DATABASE_URL_OWNER ?? "postgres://vybd:vybd@localhost:5434/vybd_test";
 
