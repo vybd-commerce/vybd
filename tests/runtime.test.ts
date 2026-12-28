@@ -81,6 +81,7 @@ describe("chat", () => {
     expect(model.requests[0].tools.map((t) => t.name)).toEqual([
       "add_belief",
       "add_knowledge",
+      "add_lane",
       "add_task",
       "approve_job",
       "assign_task",
@@ -132,6 +133,8 @@ describe("chat", () => {
       "recall",
       "release_lane",
       "remember",
+      "remove_lane",
+      "rename_lane",
       "respond_request",
       "review_job",
       "save_draft",

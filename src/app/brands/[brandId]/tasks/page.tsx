@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { timeAgo } from "@/components/workspace/format";
-import { LaneCard, NewTask, TaskActions } from "@/components/workspace/personal";
+import { AddLane, LaneCard, NewTask, TaskActions } from "@/components/workspace/personal";
 import { MAX_DELEGATION_DEPTH } from "@/lib/contracts";
 import { requirePrincipal } from "@/lib/session";
 import { memberCtx, tasksView } from "@/lib/surfaces";
@@ -47,7 +47,7 @@ export default async function TasksPage({ params, searchParams }: PageProps<"/br
           What you&rsquo;re doing and what you&rsquo;ve asked others to do. A task is seen only by the person who gave it and the person doing it. Your Claude can add, update and hand on tasks too.
         </p>
 
-        {view.lanes.length > 0 && (
+        {(view.lanes.length > 0 || view.canFree) && (
           <section className="mt-8" aria-labelledby="lanes-h">
             <div className="flex items-baseline justify-between gap-3">
               <h2 id="lanes-h" className="text-[16px] font-semibold text-ink">
@@ -65,6 +65,7 @@ export default async function TasksPage({ params, searchParams }: PageProps<"/br
                 <LaneCard key={l.key} brandId={brandId} lane={l} canFree={view.canFree} href={href(list, status, view.laneKey === l.key ? null : l.key)} current={view.laneKey === l.key} />
               ))}
             </ul>
+            {view.canFree && <AddLane brandId={brandId} />}
           </section>
         )}
 

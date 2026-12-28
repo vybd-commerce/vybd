@@ -152,10 +152,17 @@ type Person = { userId: string; name: string; you: boolean };
 
 type LaneLite = { key: string; title: string; owner: { id: string; name: string } | null; you: boolean; open: number; done: number };
 
-/** One lane: who owns it, its counts across the team, and Take / Give back. */
+/** One lane: who owns it, its counts across the team, and Take / Give back. Owners and admins also rename or remove it. */
 export function LaneCard({ brandId, lane, canFree, href, current }: { brandId: string; lane: LaneLite; canFree: boolean; href: string; current: boolean }) {
   const [state, action, pending] = useActionState(taskAction, initial);
+  const [manage, setManage] = useState<null | "rename" | "remove">(null);
+  const [seen, setSeen] = useState(state.ok);
+  if (state.ok !== seen) {
+    setSeen(state.ok);
+    setManage(null);
+  }
   const op = !lane.owner ? "claim" : lane.you || canFree ? "release" : null;
+  const tasks = lane.open + lane.done;
   return (
     <li className={`flex flex-col rounded-2xl border p-3 ${current ? "border-ink" : "border-line"}`}>
       <a href={href} aria-current={current ? "true" : undefined} className="text-[15px] font-medium text-ink hover:underline">
@@ -165,7 +172,7 @@ export function LaneCard({ brandId, lane, canFree, href, current }: { brandId: s
       <p className="mt-0.5 font-mono text-[12px] text-ink-3">
         {lane.open} open · {lane.done} done
       </p>
-      {op && (
+      {op && !manage && (
         <form action={action} className="mt-2">
           <input type="hidden" name="brandId" value={brandId} />
           <input type="hidden" name="op" value={op} />
@@ -175,8 +182,76 @@ export function LaneCard({ brandId, lane, canFree, href, current }: { brandId: s
           </button>
         </form>
       )}
+      {canFree && !manage && (
+        <div className="mt-1 flex gap-3 text-[12px] text-ink-3">
+          <button type="button" onClick={() => setManage("rename")} className="hover:text-ink">
+            Rename
+          </button>
+          <button type="button" onClick={() => setManage("remove")} className="hover:text-ink">
+            Remove
+          </button>
+        </div>
+      )}
+      {manage === "rename" && (
+        <form action={action} className="mt-2 flex flex-col gap-1.5">
+          <input type="hidden" name="brandId" value={brandId} />
+          <input type="hidden" name="op" value="rename_lane" />
+          <input type="hidden" name="laneKey" value={lane.key} />
+          <label htmlFor={`lane-${lane.key}-name`} className="sr-only">
+            New name for {lane.title}
+          </label>
+          <input id={`lane-${lane.key}-name`} name="title" required maxLength={40} defaultValue={lane.title} autoFocus className={input} />
+          <div className="flex gap-2">
+            <button disabled={pending} className={ghost}>
+              Save
+            </button>
+            <button type="button" onClick={() => setManage(null)} className={quiet}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      {manage === "remove" && (
+        <form action={action} className="mt-2 flex flex-col gap-1.5">
+          <input type="hidden" name="brandId" value={brandId} />
+          <input type="hidden" name="op" value="remove_lane" />
+          <input type="hidden" name="laneKey" value={lane.key} />
+          <p className="text-[12px] text-ink-2">
+            {tasks ? `Its ${tasks} ${tasks === 1 ? "task stays" : "tasks stay"} with the people on them, outside any lane.` : "It has no tasks."}
+            {lane.owner && !lane.you ? ` ${lane.owner.name} owns it.` : ""}
+          </p>
+          <div className="flex gap-2">
+            <button disabled={pending} className={ghost}>
+              Remove {lane.title}
+            </button>
+            <button type="button" onClick={() => setManage(null)} className={quiet}>
+              Keep it
+            </button>
+          </div>
+        </form>
+      )}
       <Message state={state} />
     </li>
+  );
+}
+
+/** Owners and admins: a new lane at the end. */
+export function AddLane({ brandId }: { brandId: string }) {
+  const [state, action, pending] = useActionState(taskAction, initial);
+  const ref = useResetOnSuccess(state);
+  return (
+    <form ref={ref} action={action} className="mt-3 flex flex-wrap items-center gap-2">
+      <input type="hidden" name="brandId" value={brandId} />
+      <input type="hidden" name="op" value="add_lane" />
+      <label htmlFor="lane-new" className="sr-only">
+        New lane
+      </label>
+      <input id="lane-new" name="title" required maxLength={40} placeholder="New lane, such as Finance" className={`${input} max-w-[260px]`} />
+      <button disabled={pending} className={ghost}>
+        {pending ? "Adding…" : "Add lane"}
+      </button>
+      <Message state={state} />
+    </form>
   );
 }
 

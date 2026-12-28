@@ -47,12 +47,15 @@ export interface Ctx {
 
 export const MAX_DELEGATION_DEPTH = 3;
 
-/** Every brand starts with these lanes (migration 0036 gave existing brands the same). */
+/** Every brand starts with these lanes (migrations 0036 and 0037 gave existing brands the same). */
 export const DEFAULT_LANES = [
   { key: "positioning", title: "Positioning" },
   { key: "research", title: "Research" },
   { key: "product", title: "Product" },
   { key: "sourcing", title: "Sourcing" },
+  { key: "marketing", title: "Marketing" },
+  { key: "sales", title: "Sales" },
+  { key: "operations", title: "Operations" },
 ] as const;
 
 /** The strictest visibility of the inputs. With no inputs, "brand". */

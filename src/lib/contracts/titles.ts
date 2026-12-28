@@ -94,6 +94,9 @@ export const TOOL_TITLES: Record<string, string> = {
   list_lanes: "See the lanes",
   claim_lane: "Take on a lane",
   release_lane: "Give back a lane",
+  add_lane: "Add a lane",
+  rename_lane: "Rename a lane",
+  remove_lane: "Remove a lane",
 };
 
 /** Tools that remove something for good. Edits aren't here: the earlier version is kept. */
