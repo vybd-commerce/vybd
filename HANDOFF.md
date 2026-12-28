@@ -1,46 +1,28 @@
-# Handoff: getting Vybd to its first testers
+# Handoff
 
-For Claude Code (or a person) picking this up on another computer. Branch: `chat-first`, in the private repo `ashwin2912/vybd`. Written 2026-12-23. Delete this file once the beta is live.
+For Claude Code (or a person) picking this up. Repo: private `ashwin2912/vybd`. Default branch is `main`; work lands by pull request. Updated 2026-12-28.
 
-## The goal
+The person running this isn't an engineer: explain in plain words, and give exact clicks and commands.
 
-5 to 7 people build one brand together, each through their own Claude or ChatGPT, without keeping a second page open. Easy sign-in, about $10 a month for hosting. The person running this isn't an engineer: explain in plain words, and give exact clicks and commands.
+## Where things stand
 
-Decided already:
-- Only people with an invite get in; everyone else joins the waitlist.
-- Sign-in is Google and email links.
-- The brand's owner approves changes by pressing a button on a card in the chat. The AI can't press it.
-- The address is `app.vybd.ai` from day one, because changing it later means everyone reconnects.
-- Hosting is Railway: Postgres with pgvector, plus one service running web and worker together.
+- **Live:** `app.vybd.ai` on Railway (project `vybd`: service `vybd` for web and worker, plus Postgres `pgvector-railway`), deployed from `chat-first` on 2026-12-27. Invite-only; everyone else joins the waitlist, approved at `/ops/waitlist`.
+- **Checked on 2026-12-28 on `main`, with real Postgres:** typecheck, lint, all 494 tests, and the production build pass. The 6 failures noted earlier came from the in-memory stand-in database.
+- **vybd-agent is being folded in.** Every vybd-agent branch is kept here as `archive/agent-*`, and tag `agent-final` marks its last commit. `CONSOLIDATION.md` lists each of its features and what happens to it.
 
-## Done on this branch
+## Plan, in order
 
-1. Shared invite link (7 days, owner resets it), `/connect` page, paste-an-invite on the waitlist page, clearer sign-in errors.
-2. Cards in the chat: `show_brand` and `review_changes` (`src/lib/surfaces/cards/`).
-3. `create_brand` and `shape_brand`, tool titles and safety labels, conversational instructions.
-4. Hosting files: `Dockerfile`, `railway.json`, `scripts/start.mjs`. Steps are in the README under "Hosting (Railway)".
+1. **Stable baseline** (done locally): tests green on real Postgres and on CI.
+2. **Businesses above brands:** account → business → brands. A business has a team and one brain (the `biz_…` space the WhatsApp bot writes to).
+3. **Port from vybd-agent:** real jobs with Stripe in test mode, the readiness score, lanes over tasks, share pages, the feedback page, and Brand Studio. Rebuild each one as tools through the runner, with row-level security.
+4. **Wire vybd-work** to its `CONTRACT.md` v1: token introspection with a `work` scope, the real client, a signed webhook, the work tools, and Stripe off-session charges.
+5. **Retire the old copies** of vybd-agent (Vercel, the Railway project `vybd-agent`, the cron entry). Ask first.
 
-## Checked, and not checked
-
-- Typecheck, lint and the production build pass.
-- Tests ran only against an in-memory stand-in for Postgres: 482 passed, 6 failed, 6 skipped. The failures were 4 in `runner.test.ts`, 1 in `beta.test.ts` and 1 in `connected-agents.test.ts`, and `knowledge-speed.test.ts` couldn't start. The runner and knowledge-speed failures also happened without the card changes; the other two passed alone with one database connection. The stand-in is the likely cause, but that isn't proven. **Run `pnpm test` on real Postgres first** (`pnpm db:up`, needs Docker).
-- The join journey was tried in a real browser with email sign-in. Google sign-in wasn't.
-- The cards were tried in a simulated chat window, never in the real Claude or ChatGPT.
-- The Docker image has never been built, and nothing is deployed.
-- GitHub hasn't run the tests: the workflow runs on pull requests and on pushes to `main`, and this repo has only `chat-first` so far.
-- `chat-first` conflicts with `main` of the public `vybd-commerce/vybd-agent` in about 10 places. **Don't push this branch there:** it contains the code and history of `agent-vybd`, which isn't public.
-
-## Next steps, in order
-
-1. Set up from the README, then run `pnpm typecheck`, `pnpm lint`, `pnpm test` and `pnpm build`.
-2. `npx -y @railway/cli login` (the person does this), then create a new Railway project following the README. Set a spending limit. Leave the older Vercel and Railway copies alone.
-3. The person enters secrets directly in Railway, never in chat: Google keys (return address `https://app.vybd.ai/api/auth/callback/google`) and a Resend key.
-4. Point `app.vybd.ai` at Railway, and verify the sending domain in Resend.
-5. The owner and one teammate try it: invite, join, connect Claude, propose a change, approve it on the card. Then try ChatGPT.
-6. Turn on database and volume backups and test one restore.
-7. Then port from `main` of `https://github.com/vybd-commerce/vybd-agent`: the public feedback page; lanes (grouping the existing `tasks`, not a second list) and readiness; jobs, for Find suppliers only, with Stripe in test mode. New brand tables need row-level security, and all writes go through the runner.
-8. Invite all the testers.
+Not deployed yet, waiting on the person:
+- a `staging` environment in Railway project `vybd` with its own database;
+- production redeployed from `main` instead of `chat-first`;
+- `DATABASE_URL_OWNER` referencing `${{pgvector-railway.POSTGRES_PASSWORD}}` instead of a pasted password.
 
 ## Ask the person first
 
-Merging to `main`, changing the vybd.ai website, real payments, messaging testers, deleting anything, and submitting to the Claude or ChatGPT directories.
+Deploying, changing the vybd.ai website, real payments, messaging testers, deleting anything, and submitting to the Claude or ChatGPT directories. Never push this repo's code to the public `vybd-commerce/vybd-agent`.
