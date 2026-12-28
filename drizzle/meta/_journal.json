@@ -239,6 +239,13 @@
       "when": 1798438024098,
       "tag": "0033_businesses",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798438523319,
+      "tag": "0034_jobs",
+      "breakpoints": true
     }
   ]
 }

@@ -82,6 +82,12 @@ const TOOL_NOUNS: Record<string, string> = {
   delete_persona: "a persona deleted",
   start_market_snapshot: "a market snapshot started",
   save_snapshot: "a market snapshot",
+  quote_job: "a job quote",
+  approve_job: "a paid job",
+  list_jobs: "the job list",
+  get_job: "a job",
+  cancel_job: "a job cancelled",
+  review_job: "a job review",
 };
 
 export const toolNoun = (tool: string | null) => (tool ? (TOOL_NOUNS[tool] ?? tool.replace(/_/g, " ")) : "an action");
