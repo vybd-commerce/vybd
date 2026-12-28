@@ -4,7 +4,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { db, schema, type Tx } from "@/db";
 import type { ActorKind, Ctx, JobStatus } from "@/lib/contracts";
 import { ForbiddenError, InvalidStateError, NotFoundError, appUrl, withUser } from "@/lib/core";
-import { canTransition, jobType } from "./registry";
+import { canTransition, describeJob, jobType } from "./registry";
 import { createCheckout, devCheckoutAllowed, stripe } from "./stripe";
 
 export type JobRow = typeof schema.jobs.$inferSelect;
@@ -38,7 +38,7 @@ export async function loadJob(tx: Tx, jobId: string) {
 
 /** A job as people and AI apps see it: price, state and history, never payment ids. */
 export function jobView(job: JobRow, events: JobEventRow[]) {
-  const def = jobType(job.type);
+  const def = describeJob(job);
   return {
     jobId: job.id,
     type: job.type,
@@ -49,6 +49,9 @@ export function jobView(job: JobRow, events: JobEventRow[]) {
     priceCents: job.priceCents,
     etaDays: job.etaDays,
     fulfiller: job.fulfiller,
+    ...(job.fulfiller === "ecosystem" && {
+      work: { posted: Boolean(job.engagementId), duration: String(job.spec.duration ?? ""), pricing: String(job.spec.pricing ?? "") },
+    }),
     details: typeof job.spec.details === "string" ? job.spec.details : "",
     result: job.result,
     createdAt: job.createdAt.toISOString(),
@@ -87,14 +90,16 @@ export async function quoteJob(tx: Tx, ctx: Ctx, input: { type: string; details:
 export async function approveJob(tx: Tx, ctx: Ctx, jobId: string): Promise<{ job: JobView; checkoutUrl: string | null }> {
   const job = await loadJob(tx, jobId);
   if (job.status !== "quoted") throw new InvalidStateError(`This job is ${job.status.replace("_", " ")}; only a quoted job can be approved`);
+  await tx.update(schema.jobs).set({ approvedBy: ctx.principalId }).where(eq(schema.jobs.id, jobId));
   if (job.priceCents === 0 || process.env.BETA_FREE_JOBS === "1") {
-    const approved = await transition(tx, job, "approved", who(ctx), { note: job.priceCents ? "Free during the beta" : undefined });
+    const note = job.priceCents ? "Free during the beta" : job.fulfiller === "ecosystem" ? "Billed as the work is done" : undefined;
+    const approved = await transition(tx, job, "approved", who(ctx), { note });
     await transition(tx, approved, "in_progress", { kind: "system", id: null });
     return { job: await getJob(tx, jobId), checkoutUrl: null };
   }
   const back = `${appUrl()}/brands/${job.brandId}/jobs/${job.id}`;
   const [brand] = await tx.select({ name: schema.brands.name }).from(schema.brands).where(eq(schema.brands.id, job.brandId));
-  const checkout = await createCheckout({ job, brandName: brand?.name ?? "", title: jobType(job.type).title, back, devId: `dev_${randomUUID()}` });
+  const checkout = await createCheckout({ job, brandName: brand?.name ?? "", title: describeJob(job).title, back, devId: `dev_${randomUUID()}` });
   await tx.update(schema.jobs).set({ checkoutSession: checkout.id, updatedAt: new Date() }).where(eq(schema.jobs.id, jobId));
   await addJobEvent(tx, job, "progress", { note: "Checkout opened" }, who(ctx));
   return { job: await getJob(tx, jobId), checkoutUrl: checkout.url };
@@ -118,7 +123,7 @@ export async function checkoutUrlFor(tx: Tx, ctx: Ctx, jobId: string) {
     if (open.status === "open" && open.url) return open.url;
   }
   const [brand] = await tx.select({ name: schema.brands.name }).from(schema.brands).where(eq(schema.brands.id, job.brandId));
-  const fresh = await createCheckout({ job, brandName: brand?.name ?? "", title: jobType(job.type).title, back, devId: `dev_${randomUUID()}` });
+  const fresh = await createCheckout({ job, brandName: brand?.name ?? "", title: describeJob(job).title, back, devId: `dev_${randomUUID()}` });
   await tx.update(schema.jobs).set({ checkoutSession: fresh.id, updatedAt: new Date() }).where(eq(schema.jobs.id, jobId));
   return fresh.url;
 }
@@ -171,7 +176,7 @@ export async function opsQueue(operatorId: string) {
       operator_id: string | null;
       updated_at: Date;
     }>(sql`select * from ops_job_queue()`);
-    return rows.map((r) => ({ ...r, title: jobType(r.type).title }));
+    return rows.map((r) => ({ ...r, title: describeJob(r).title }));
   });
 }
 

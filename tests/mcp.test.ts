@@ -49,6 +49,7 @@ describe("listing", () => {
     expect((await read.listTools()).tools.map((t) => t.name).sort()).toEqual([
       "check_voice",
       "compare_suppliers",
+      "find_partners",
       "find_products",
       "find_suppliers",
       "get_belief",
@@ -59,6 +60,7 @@ describe("listing", () => {
       "get_product",
       "get_supplier",
       "get_task",
+      "get_work",
       "interview_guide",
       "list_beliefs",
       "list_brands",
@@ -71,6 +73,7 @@ describe("listing", () => {
       "list_research",
       "list_tasks",
       "list_team",
+      "list_work_templates",
       "price_check",
       "propose_brief_edit",
       "recall",

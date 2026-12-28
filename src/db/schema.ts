@@ -1168,8 +1168,11 @@ export const jobs = pgTable(
     etaDays: integer("eta_days").notNull(),
     fulfiller: jobFulfiller("fulfiller").notNull().default("operator"),
     operatorId: userRef("operator_id"),
-    /** The vybd-work engagement, for ecosystem jobs. */
+    /** The vybd-work engagement, for ecosystem jobs, and its one task when it is one-off. */
     engagementId: text("engagement_id"),
+    workTaskId: text("work_task_id"),
+    /** Who approved it: the engagement is posted on their behalf (X-Act-As). */
+    approvedBy: userRef("approved_by"),
     checkoutSession: text("checkout_session"),
     paymentIntent: text("payment_intent"),
     result: jsonb("result").$type<{ summary: string; links: string[] }>(),
@@ -1197,3 +1200,11 @@ export const jobEvents = pgTable(
   },
   (t) => [index("job_events_job_idx").on(t.jobId, t.createdAt)],
 );
+
+/** vybd-work webhook deliveries already applied (CONTRACT.md §5: dedupe on X-Vybd-Delivery). Not readable by the app. */
+export const workDeliveries = pgTable("work_deliveries", {
+  id: text("id").primaryKey(),
+  event: text("event").notNull(),
+  jobId: uuid("job_id"),
+  receivedAt: timestamp("received_at").notNull().defaultNow(),
+});

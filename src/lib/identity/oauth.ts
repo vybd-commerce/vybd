@@ -358,6 +358,24 @@ export async function verifyAccessToken(bearer: string | null) {
   return { userId: row.userId, clientId: row.clientId, scopes: parseStoredScopes(row.scope) };
 }
 
+/**
+ * RFC 7662 for vybd-work: whether an access token is live, whose it is and its scopes. Email and name only for
+ * tokens with the work scope (contributors signing in to Vybd Work).
+ */
+export async function introspectToken(raw: string) {
+  const tokens = schema.oauthTokens;
+  const [row] = await db
+    .select({ userId: tokens.userId, scope: tokens.scope, expiresAt: tokens.expiresAt, email: schema.users.email, name: schema.users.name })
+    .from(tokens)
+    .innerJoin(schema.users, eq(schema.users.id, tokens.userId))
+    .where(and(eq(tokens.accessTokenHash, sha256(raw.trim())), isNull(tokens.revokedAt), gt(tokens.expiresAt, sql`clock_timestamp() at time zone 'UTC'`)));
+  if (!row) return { active: false as const };
+  const scopes = parseStoredScopes(row.scope);
+  const exp = Math.floor(row.expiresAt.getTime() / 1000);
+  const base = { active: true as const, sub: row.userId, scope: scopes.join(" "), exp };
+  return scopes.includes("work") ? { ...base, email: row.email ?? undefined, name: row.name ?? undefined } : base;
+}
+
 /** Sweep expired OAuth rows and old rate-limit windows. Safe to run any time; the worker runs it daily. */
 export async function cleanupExpired() {
   await db.execute(sql`delete from oauth_codes where expires_at < now()`);

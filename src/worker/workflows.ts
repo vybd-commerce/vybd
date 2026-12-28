@@ -4,6 +4,7 @@ import { sweepIdeas } from "@/lib/brainstorm";
 import { sweepDrafts } from "@/lib/copy";
 import { sweepInterviews } from "@/lib/interviews";
 import { sweepPersonas } from "@/lib/personas";
+import { postPendingWork } from "@/lib/jobs";
 import { sweepPricePlans } from "@/lib/pricing";
 import { sweepResearchClaims } from "@/lib/research";
 import { remindOwners } from "@/lib/policy";
@@ -42,6 +43,8 @@ export function registerWorkflows(engine: Engine, runtime: { readyToResume(): Pr
       await DBOS.runStep(() => sweepPricePlans(new Date()).then((r) => r.length), { name: "price-plans" });
       // Unshared customer interviews untouched for 60 days.
       await DBOS.runStep(() => sweepInterviews(new Date()).then((r) => r.length), { name: "interviews" });
+      // Paid Vybd Work jobs that didn't reach vybd-work yet (it was down when they were paid).
+      await DBOS.runStep(() => postPendingWork(), { name: "post-work" });
       // Unshared personas untouched for 60 days.
       await DBOS.runStep(() => sweepPersonas(new Date()).then((r) => r.length), { name: "personas" });
     },

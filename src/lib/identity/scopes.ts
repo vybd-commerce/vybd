@@ -7,6 +7,7 @@ export const SCOPES = {
   "brand:read": "See your brands, briefs and activity, and your own notes and tasks",
   "brand:write": "Propose changes to your brands (the owner approves each one), and keep your own notes and tasks",
   "brand:approve": "Show Approve and Reject buttons in the chat for brands you own. Only you can press them",
+  work: "Do paid work for brands on Vybd Work, as a contributor",
 } as const;
 
 export type Scope = keyof typeof SCOPES;

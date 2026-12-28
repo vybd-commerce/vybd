@@ -10,6 +10,7 @@ import { PRICING_TOOLS } from "./pricing";
 import { SOURCING_TOOLS } from "./sourcing";
 import { INTERVIEW_TOOLS } from "./interviews";
 import { JOB_TOOLS } from "./jobs";
+import { WORK_TOOLS } from "./work";
 import { PERSONA_TOOLS } from "./personas";
 import { MARKET_TOOLS } from "./market";
 import { RESEARCH_TOOLS } from "./research";
@@ -19,7 +20,7 @@ import { TASK_TOOLS } from "./tasks";
 import { TEAM_TOOLS } from "./team";
 import { fetchUrl } from "./web";
 
-export const TOOLS = [...BRIEF_TOOLS, ...BELIEF_TOOLS, ...KNOWLEDGE_TOOLS, ...PRODUCT_TOOLS, ...SUPPLIER_TOOLS, setApprovalSettingTool, ...TEAM_TOOLS, ...MEMORY_TOOLS, ...TASK_TOOLS, ...RESEARCH_TOOLS, ...BRAINSTORM_TOOLS, ...COPY_TOOLS, ...PRICING_TOOLS, ...SOURCING_TOOLS, ...INTERVIEW_TOOLS, ...PERSONA_TOOLS, ...MARKET_TOOLS, ...JOB_TOOLS, fetchUrl];
+export const TOOLS = [...BRIEF_TOOLS, ...BELIEF_TOOLS, ...KNOWLEDGE_TOOLS, ...PRODUCT_TOOLS, ...SUPPLIER_TOOLS, setApprovalSettingTool, ...TEAM_TOOLS, ...MEMORY_TOOLS, ...TASK_TOOLS, ...RESEARCH_TOOLS, ...BRAINSTORM_TOOLS, ...COPY_TOOLS, ...PRICING_TOOLS, ...SOURCING_TOOLS, ...INTERVIEW_TOOLS, ...PERSONA_TOOLS, ...MARKET_TOOLS, ...JOB_TOOLS, ...WORK_TOOLS, fetchUrl];
 export { getBrandContext, getBriefTool, proposeBriefEdit, updateBrief } from "./brief";
 export { fetchUrl } from "./web";
 export { addBeliefTool, getBeliefTool, listBeliefsTool, updateBeliefTool } from "./beliefs";

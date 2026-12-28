@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { appTool } from "@/lib/core";
-import { JOB_TYPES, approveJob, cancelJob, getJob, listJobs, quoteJob, reviewJob } from "@/lib/jobs";
+import { JOB_TYPES, approveJob, cancelJob, getJob, listJobs, loadJob, postNow, quoteJob, reviewJob, reviewWorkTask } from "@/lib/jobs";
 
 /**
  * Jobs: fixed-price work a Vybd operator does for the brand. Any member can ask for a quote (it costs nothing).
@@ -21,6 +21,7 @@ const jobOut = z.object({
   priceCents: z.number(),
   etaDays: z.number(),
   fulfiller: z.string(),
+  work: z.object({ posted: z.boolean(), duration: z.string(), pricing: z.string() }).optional(),
   details: z.string(),
   result: z.object({ summary: z.string(), links: z.array(z.string()) }).nullable(),
   createdAt: z.string(),
@@ -58,7 +59,12 @@ export const approveJobTool = appTool({
   estCredits: 0,
   visibility: "brand",
   roles: ["owner", "admin", "member"],
-  handler: async ({ jobId: id }, { ctx, db }) => approveJob(db, ctx, id),
+  handler: async ({ jobId: id }, { ctx, db }) => {
+    const out = await approveJob(db, ctx, id);
+    if (out.job.fulfiller !== "ecosystem" || out.checkoutUrl) return out;
+    await postNow(db, id);
+    return { ...out, job: await getJob(db, id) };
+  },
 });
 
 export const listJobsTool = appTool({
@@ -116,7 +122,9 @@ export const reviewJobTool = appTool({
   visibility: "brand",
   handler: async ({ jobId: id, accept, changes }, { ctx, db }) => {
     if (!accept && !changes) throw Object.assign(new Error("Say what the operator should change"), { status: 400 });
-    return reviewJob(db, ctx, id, accept ? { accept: true } : { accept: false, changes: changes! });
+    const decision = accept ? ({ accept: true } as const) : ({ accept: false, changes: changes! } as const);
+    if ((await loadJob(db, id)).fulfiller === "ecosystem") return (await reviewWorkTask(db, ctx, id, decision)).job;
+    return reviewJob(db, ctx, id, decision);
   },
 });
 

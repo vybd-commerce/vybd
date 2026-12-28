@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import type { ToolOutcome } from "@/lib/contracts";
 import { NotFoundError, withBrand } from "@/lib/core";
-import { markJobPaid, payWithTestCheckout } from "@/lib/jobs";
+import { markJobPaid, payWithTestCheckout, postPendingWork } from "@/lib/jobs";
 import { requirePrincipal } from "@/lib/session";
 import { memberCtx } from "@/lib/surfaces";
 import { runner } from "@/lib/system";
@@ -70,5 +70,6 @@ export async function testPayAction(form: FormData) {
   const ctx = await ctxFor(brandId);
   const session = await withBrand({ brandId, userId: ctx.principalId }, (tx, role) => payWithTestCheckout(tx, { ...ctx, role }, jobId));
   const result = await markJobPaid(jobId, session, null);
+  if (result === "ok") await postPendingWork().catch((err) => console.warn("[work] post after payment failed", err));
   back(`/brands/${brandId}/jobs/${jobId}`, result === "ok" ? "Paid (test). The work has started." : "That payment was already recorded.");
 }

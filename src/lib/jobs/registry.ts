@@ -38,3 +38,13 @@ export function jobType(type: string) {
 }
 
 export const canTransition = (from: JobStatus, to: JobStatus) => JOB_TRANSITIONS[from].includes(to);
+
+/** A job's title and deliverable: from the catalog, or, for Vybd Work jobs, as quoted from its template. */
+export function describeJob(job: { type: string; spec?: Record<string, unknown> }) {
+  if (job.type.startsWith("work:")) {
+    const spec = job.spec ?? {};
+    return { title: typeof spec.title === "string" ? spec.title : `Vybd Work: ${job.type.slice(5)}`, deliverable: typeof spec.deliverable === "string" ? spec.deliverable : "" };
+  }
+  const def = jobType(job.type);
+  return { title: def.title, deliverable: def.deliverable };
+}

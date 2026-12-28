@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { markJobPaid, stripe } from "@/lib/jobs";
+import { markJobPaid, postPendingWork, stripe } from "@/lib/jobs";
 
 /** Stripe → job: a paid Checkout starts the job. Signed with STRIPE_WEBHOOK_SECRET; repeats are harmless. */
 export async function POST(req: Request) {
@@ -20,6 +20,8 @@ export async function POST(req: Request) {
       const intent = typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null);
       const result = await markJobPaid(jobId, session.id, intent);
       if (result === "mismatch" || result === "not_found") console.warn(`[stripe] checkout ${session.id} for job ${jobId}: ${result}`);
+      // Vybd Work jobs go to vybd-work now; the worker's sweep retries if it's down.
+      if (result === "ok") await postPendingWork().catch((err) => console.warn("[work] post after payment failed", err));
     }
   }
   return Response.json({ received: true });
