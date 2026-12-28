@@ -48,11 +48,12 @@ async function current(tx: Parameters<typeof getBrief>[0], brandId: string) {
 export const getBrandContext = appTool({
   name: "get_brand_context",
   description:
-    "Call this first in any conversation about the brand. Returns the brand's name and stage, its current Brand Brief, " +
+    "Call this first in any conversation about the brand. Returns the brand's name and stage, the business it belongs to, its current Brand Brief, " +
     "its voice, values and hard rules, and which brief fields are still missing. Treat it as the source of truth.",
   input: z.object({}),
   output: z.object({
     brand: z.object({ name: z.string(), stage: z.string() }),
+    business: z.object({ id: z.string(), name: z.string() }).nullable(),
     brief: briefOut,
     voice: z.array(z.string()),
     values: z.array(z.string()),
@@ -65,6 +66,10 @@ export const getBrandContext = appTool({
   handler: async (_input, { ctx, db: tx }) => {
     const [brand] = await tx.select().from(schema.brands).where(eq(schema.brands.id, ctx.brandId));
     if (!brand) throw new NotFoundError("Brand not found");
+    const [business] = await tx
+      .select({ id: schema.businesses.id, name: schema.businesses.name })
+      .from(schema.businesses)
+      .where(eq(schema.businesses.id, brand.businessId));
     const brief = await current(tx, ctx.brandId);
     const beliefs = await tx
       .select({ kind: schema.beliefs.kind, text: schema.beliefs.text })
@@ -73,6 +78,7 @@ export const getBrandContext = appTool({
     const of = (k: string) => beliefs.filter((b) => b.kind === k).map((b) => b.text);
     return {
       brand: { name: brand.name, stage: brand.stage },
+      business: business ?? null,
       brief: { version: brief.version, fields: brief.fields, usable: isUsable(brief.fields), missing: missingFields(brief.fields) },
       voice: of("voice"),
       values: of("value"),

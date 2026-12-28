@@ -2,7 +2,7 @@
 export * from "./oauth";
 export * from "./scopes";
 export { INVITE_COOKIE, approveWaitlist, betaGateEnabled, canSignIn, inviteTokenIn, joinWaitlist, listWaitlist } from "./beta";
-export { createBrand, listBrands } from "./brands";
+export { createBrand, getBusiness, listBrands, listBusinesses, updateBusiness } from "./brands";
 // Web sign-in helpers live at "@/lib/session": they load Auth.js and Next.js, which the worker and
 // library code must not import.
 export { can, canSee, roleCan } from "./permissions";

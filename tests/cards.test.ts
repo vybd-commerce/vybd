@@ -4,7 +4,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, schema, sql } from "@/db";
 import { withBrand } from "@/lib/core/tenant";
-import { createBrand, listBrands } from "@/lib/identity/brands";
+import { createBrand, listBrands, listBusinesses } from "@/lib/identity/brands";
 import { offeredScopes, showsCardButtons } from "@/lib/identity/oauth";
 import { CARD_HTML, CARD_TOKEN_TTL_S, CARD_URIS, signPress, verifyPress } from "@/lib/surfaces/cards";
 import { createMcpServer } from "@/lib/surfaces/mcp";
@@ -210,5 +210,20 @@ describe("starting a brand in the chat", () => {
     // The same connection can use it straight away.
     expect(said(await c.callTool({ name: "show_brand", arguments: {} }))).toMatch(/^Sprout/);
     expect(await names(await connect(id, { scopes: ["brand:read"] }))).not.toContain("create_brand");
+  });
+
+  it("adds a brand to a business the person runs, and refuses one they don't", async () => {
+    const id = await newUser();
+    const c = await connect(id);
+    const first = JSON.parse(said(await c.callTool({ name: "create_brand", arguments: { name: "Harbor Coffee" } })));
+    const [biz] = JSON.parse(said(await c.callTool({ name: "list_businesses", arguments: {} })));
+    expect(biz).toMatchObject({ name: "Harbor Coffee", role: "owner", brands: [expect.objectContaining({ id: first.brandId })] });
+    const second = JSON.parse(said(await c.callTool({ name: "create_brand", arguments: { name: "Harbor Roastery", businessId: biz.id } })));
+    expect((await listBusinesses(id))[0].brands.map((b) => b.id)).toEqual([first.brandId, second.brandId]);
+
+    const stranger = await connect(await newUser());
+    const refused = await stranger.callTool({ name: "create_brand", arguments: { name: "Sneaky", businessId: biz.id } });
+    expect(refused.isError).toBe(true);
+    expect(said(refused)).toMatch(/can't add brands to that business/);
   });
 });

@@ -22,6 +22,9 @@ export default async function SettingsPage() {
       <div className="mx-auto max-w-3xl">
         <Link href="/" className="text-[13px] text-ink-2 hover:text-ink">← Back to your brand</Link>
         <h1 className="text-2xl font-semibold">Settings</h1>
+        <p className="mt-3 text-ink-2">
+          <Link href="/businesses" className="font-medium text-ink underline underline-offset-2">Your businesses</Link>: their brands, team and brain link.
+        </p>
         <section className="mt-8" aria-labelledby="connected-agents">
           <h2 id="connected-agents" className="text-lg font-semibold">Connected agents</h2>
           {agents.length === 0 ? (

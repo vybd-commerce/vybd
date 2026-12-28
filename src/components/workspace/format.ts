@@ -9,6 +9,7 @@ const TOOL_NOUNS: Record<string, string> = {
   update_brief: "a brief edit",
   fetch_url: "a web page",
   list_brands: "the brand list",
+  list_businesses: "the business list",
   search_knowledge: "a knowledge search",
   get_knowledge_item: "a knowledge item",
   list_knowledge: "the knowledge list",
