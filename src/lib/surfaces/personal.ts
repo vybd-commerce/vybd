@@ -5,7 +5,7 @@ import type { ApprovalItem, Ctx } from "@/lib/contracts";
 import { withBrand } from "@/lib/core";
 import { teamMembers } from "@/lib/identity";
 import { approvalSettings } from "@/lib/policy";
-import { getMemory, listTasks, recallMemory, subtasksOf, teammateName, type TaskList, type TaskStatus } from "@/lib/personal";
+import { getMemory, listLanes, listTasks, recallMemory, subtasksOf, teammateName, type TaskList, type TaskStatus } from "@/lib/personal";
 import type { SettingCard } from "./settings";
 
 /** M4's pages: the person's own memory and their tasks. Both show only what is the viewer's own (row-level security). */
@@ -47,11 +47,13 @@ export async function memoryNoteView(ctx: Ctx, id: string) {
   return withBrand(scope(ctx), (tx) => getMemory(tx, ctx, id).catch(() => null));
 }
 
-export async function tasksView(ctx: Ctx, opts: { list?: TaskList; status?: TaskStatus | "any" } = {}) {
+export async function tasksView(ctx: Ctx, opts: { list?: TaskList; status?: TaskStatus | "any"; laneKey?: string } = {}) {
   return withBrand(scope(ctx), async (tx) => {
     const list = opts.list ?? "mine";
     const status = opts.status ?? "open";
-    const { total, tasks } = await listTasks(tx, ctx, { list, status, limit: 200 });
+    const lanes = await listLanes(tx, ctx);
+    const laneKey = lanes.some((l) => l.key === opts.laneKey) ? opts.laneKey : undefined;
+    const { total, tasks } = await listTasks(tx, ctx, { list, status, laneKey, limit: 200 });
     const handedOn = await subtasksOf(tx, ctx, tasks.map((t) => t.id));
     const team = (await teamMembers(tx, ctx.brandId)).map((m) => ({ userId: m.userId, name: m.name || m.email || "Someone", you: m.userId === ctx.principalId }));
     // What giving someone a task does here, by the owner's setting (a person on the web; Claude always asks).
@@ -62,18 +64,20 @@ export async function tasksView(ctx: Ctx, opts: { list?: TaskList; status?: Task
         : delegate === "ask"
           ? "The owner approves tasks given to others before they reach that person's list."
           : null;
-    return { me: ctx.principalId, list, status, total, tasks, handedOn, team, delegateNote };
+    const canFree = ctx.role === "owner" || ctx.role === "admin";
+    return { me: ctx.principalId, list, status, laneKey: laneKey ?? null, lanes, canFree, total, tasks, handedOn, team, delegateNote };
   });
 }
 
 /** The approvals card for a task given from a connected AI app: who gets what. */
 export async function taskCardOf(tx: Tx, ctx: Ctx, i: Pick<ApprovalItem, "tool" | "input">): Promise<SettingCard | null> {
   if (i.tool !== "assign_task") return null;
-  const input = i.input as { assigneeId?: string; title?: string; notes?: string; dueOn?: string; parentId?: string };
+  const input = i.input as { assigneeId?: string; title?: string; notes?: string; dueOn?: string; parentId?: string; laneKey?: string };
   const who = (await teammateName(tx, ctx.brandId, input.assigneeId ?? "")) ?? "someone not on the team";
   const changes: SettingCard["changes"] = [{ label: "Task", from: null, to: input.title ?? "" }];
   if (input.notes) changes.push({ label: "Notes", from: null, to: input.notes.length > 400 ? `${input.notes.slice(0, 400)}…` : input.notes });
   if (input.dueOn) changes.push({ label: "Due", from: null, to: input.dueOn });
+  if (input.laneKey) changes.push({ label: "Lane", from: null, to: input.laneKey });
   if (input.parentId) changes.push({ label: "Handed on from", from: null, to: "a task the requester is on" });
   return { kind: "setting", name: `Give ${who} a task`, changes, lessProtection: null };
 }

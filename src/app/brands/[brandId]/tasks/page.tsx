@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { timeAgo } from "@/components/workspace/format";
-import { NewTask, TaskActions } from "@/components/workspace/personal";
+import { LaneCard, NewTask, TaskActions } from "@/components/workspace/personal";
 import { MAX_DELEGATION_DEPTH } from "@/lib/contracts";
 import { requirePrincipal } from "@/lib/session";
 import { memberCtx, tasksView } from "@/lib/surfaces";
@@ -30,10 +30,10 @@ export default async function TasksPage({ params, searchParams }: PageProps<"/br
   const { userId } = await requirePrincipal(`/brands/${brandId}/tasks`);
   const ctx = await memberCtx(userId, brandId);
   if (!ctx) notFound();
-  const view = await tasksView(ctx, { list, status });
+  const view = await tasksView(ctx, { list, status, laneKey: typeof sp.lane === "string" ? sp.lane : undefined });
   const base = `/brands/${brandId}/tasks`;
-  const href = (l: ListKey, s: StatusKey) => {
-    const qs = new URLSearchParams({ ...(l !== "mine" ? { list: l } : {}), ...(s !== "open" ? { status: s } : {}) }).toString();
+  const href = (l: ListKey, s: StatusKey, lane: string | null = view.laneKey) => {
+    const qs = new URLSearchParams({ ...(l !== "mine" ? { list: l } : {}), ...(s !== "open" ? { status: s } : {}), ...(lane ? { lane } : {}) }).toString();
     return qs ? `${base}?${qs}` : base;
   };
   const children = new Map<string, typeof view.handedOn>();
@@ -47,8 +47,29 @@ export default async function TasksPage({ params, searchParams }: PageProps<"/br
           What you&rsquo;re doing and what you&rsquo;ve asked others to do. A task is seen only by the person who gave it and the person doing it. Your Claude can add, update and hand on tasks too.
         </p>
 
+        {view.lanes.length > 0 && (
+          <section className="mt-8" aria-labelledby="lanes-h">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 id="lanes-h" className="text-[16px] font-semibold text-ink">
+                Lanes
+              </h2>
+              {view.laneKey && (
+                <a href={href(list, status, null)} className="text-[13px] text-ink-2 hover:text-ink">
+                  Show every lane
+                </a>
+              )}
+            </div>
+            <p className="mt-1 text-[13px] text-ink-3">Who&rsquo;s on what. The team sees each lane&rsquo;s owner and counts; the tasks stay with the people on them.</p>
+            <ul className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {view.lanes.map((l) => (
+                <LaneCard key={l.key} brandId={brandId} lane={l} canFree={view.canFree} href={href(list, status, view.laneKey === l.key ? null : l.key)} current={view.laneKey === l.key} />
+              ))}
+            </ul>
+          </section>
+        )}
+
         <div className="mt-8">
-          <NewTask brandId={brandId} team={view.team} delegateNote={view.delegateNote} />
+          <NewTask brandId={brandId} team={view.team} delegateNote={view.delegateNote} lanes={view.lanes} laneKey={view.laneKey} />
         </div>
 
         <nav className="no-scrollbar mt-8 flex gap-1 overflow-x-auto border-b border-line" aria-label="Which tasks">
@@ -112,6 +133,7 @@ export default async function TasksPage({ params, searchParams }: PageProps<"/br
                       <p className="mt-1 text-[13px] text-ink-3">
                         {mine ? (fromMe ? "Your task" : `From ${t.createdBy.name}`) : `Given to ${t.assignee.name}`}
                         {t.createdVia !== "person" && " (via Claude)"}
+                        {t.lane && ` · ${t.lane.title}`}
                         {t.dueOn && <span className={overdue ? "font-medium text-danger" : undefined}> · {dueText(t.dueOn, t.status === "open")}</span>}
                         {t.status === "done" && t.doneAt && ` · done ${timeAgo(t.doneAt)}`}
                         {t.status === "open" && ` · added ${timeAgo(t.createdAt)}`}

@@ -47,6 +47,14 @@ export interface Ctx {
 
 export const MAX_DELEGATION_DEPTH = 3;
 
+/** Every brand starts with these lanes (migration 0036 gave existing brands the same). */
+export const DEFAULT_LANES = [
+  { key: "positioning", title: "Positioning" },
+  { key: "research", title: "Research" },
+  { key: "product", title: "Product" },
+  { key: "sourcing", title: "Sourcing" },
+] as const;
+
 /** The strictest visibility of the inputs. With no inputs, "brand". */
 export function strictest(levels: Iterable<Visibility>): Visibility {
   let rank = -1;

@@ -95,6 +95,9 @@ const TOOL_NOUNS: Record<string, string> = {
   respond_request: "an answer to a contributor",
   choose_applicant: "a contributor chosen",
   find_partners: "the partner directory",
+  list_lanes: "the lanes",
+  claim_lane: "a lane taken on",
+  release_lane: "a lane given back",
 };
 
 export const toolNoun = (tool: string | null) => (tool ? (TOOL_NOUNS[tool] ?? tool.replace(/_/g, " ")) : "an action");

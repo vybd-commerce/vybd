@@ -3,7 +3,7 @@ import { z } from "zod";
 import { MAX_DELEGATION_DEPTH } from "@/lib/contracts";
 import { appTool } from "@/lib/core";
 import { teamMembers } from "@/lib/identity";
-import { createTask, getTask, listTasks, subtasksOf, TASK_LISTS, TASK_STATUSES, updateTask, type TaskRow } from "@/lib/personal";
+import { claimLane, createTask, getTask, listLanes, listTasks, releaseLane, subtasksOf, TASK_LISTS, TASK_STATUSES, updateTask, type TaskRow } from "@/lib/personal";
 
 /**
  * M4: tasks and handing work on. A task is on one person's list and only the people on it (who gave it, who does
@@ -16,6 +16,7 @@ import { createTask, getTask, listTasks, subtasksOf, TASK_LISTS, TASK_STATUSES, 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");
 const taskTitle = z.string().trim().min(1).max(200).describe("What needs doing, as a short action: 'Get three wick quotes'.");
 const notes = z.string().trim().max(5000).describe("Anything the person needs to do it: context, links, what done looks like.");
+const laneKey = z.string().trim().min(1).max(40).describe("A lane's key from list_lanes, such as 'sourcing'.");
 
 const taskOut = z.object({
   taskId: z.string(),
@@ -26,6 +27,7 @@ const taskOut = z.object({
   givenBy: z.object({ userId: z.string().nullable(), name: z.string() }),
   assignee: z.object({ userId: z.string().nullable(), name: z.string() }),
   handedOnFrom: z.string().nullable().describe("The task this one was handed on from, if any."),
+  lane: z.object({ key: z.string(), title: z.string() }).nullable(),
   timesHandedOn: z.number(),
   version: z.number(),
   updatedAt: z.string(),
@@ -39,6 +41,7 @@ const taskOf = (r: TaskRow) => ({
   givenBy: { userId: r.createdBy.id, name: r.createdBy.name },
   assignee: { userId: r.assignee.id, name: r.assignee.name },
   handedOnFrom: r.parentId,
+  lane: r.lane,
   timesHandedOn: r.depth,
   version: r.version,
   updatedAt: r.updatedAt.toISOString(),
@@ -83,6 +86,7 @@ export const listTasksTool = appTool({
   input: z.object({
     list: z.enum(TASK_LISTS).optional(),
     status: z.enum([...TASK_STATUSES, "any"]).optional().describe("Default open."),
+    laneKey: laneKey.optional().describe("Only tasks in this lane."),
     limit: z.number().int().min(1).max(100).optional().describe("Default 50."),
     offset: z.number().int().min(0).optional(),
   }),
@@ -117,7 +121,7 @@ export const addTaskTool = appTool({
   description:
     "Put a task on the person's own list. Saves at once. To give a task to someone else, use assign_task. Pass " +
     "parentId to split a task they're on into smaller steps.",
-  input: z.object({ title: taskTitle, notes: notes.optional(), dueOn: isoDate.optional(), parentId: z.uuid().optional() }),
+  input: z.object({ title: taskTitle, notes: notes.optional(), dueOn: isoDate.optional(), parentId: z.uuid().optional(), laneKey: laneKey.optional() }),
   output: created,
   actionClass: "personal",
   scope: "brand:write",
@@ -138,6 +142,7 @@ export const assignTaskTool = appTool({
     notes: notes.optional(),
     dueOn: isoDate.optional(),
     parentId: z.uuid().optional(),
+    laneKey: laneKey.optional().describe("The lane it belongs to. Default: the lane of the task it's handed on from."),
     reason: z.string().max(500).optional().describe("Why, in one line. Shown to the owner if it needs approval."),
   }),
   output: created,
@@ -153,7 +158,7 @@ export const updateTaskTool = appTool({
   name: "update_task",
   description:
     "Change a task the person is on: mark it done (status 'done'), reopen it ('open'), cancel it ('cancelled'), or " +
-    "change its title, notes or due date. Send complete new notes, not a diff. Pass baseVersion (from get_task or " +
+    "change its title, notes, due date or lane. Send complete new notes, not a diff. Pass baseVersion (from get_task or " +
     "list_tasks) so a change against an old version is refused. Saves at once.",
   input: z.object({
     taskId: z.uuid(),
@@ -161,6 +166,7 @@ export const updateTaskTool = appTool({
     title: taskTitle.optional(),
     notes: notes.optional(),
     dueOn: isoDate.nullable().optional().describe("YYYY-MM-DD; null clears it."),
+    laneKey: laneKey.nullable().optional().describe("Move it to this lane; null takes it out of its lane."),
     baseVersion: z.number().int().positive().optional(),
   }),
   output: z.object({ taskId: z.string(), title: z.string(), status: z.enum(TASK_STATUSES), version: z.number(), changed: z.boolean() }),
@@ -171,4 +177,49 @@ export const updateTaskTool = appTool({
   handler: ({ taskId, ...change }, { ctx, db: tx }) => updateTask(tx, ctx, taskId, change),
 });
 
-export const TASK_TOOLS = [listTeamTool, listTasksTool, getTaskTool, addTaskTool, assignTaskTool, updateTaskTool];
+const laneOut = z.object({ key: z.string(), title: z.string(), owner: z.string().nullable(), changed: z.boolean() });
+
+export const listLanesTool = appTool({
+  name: "list_lanes",
+  description:
+    "The brand's lanes: areas of work (positioning, research, product, sourcing) that one teammate owns at a time. " +
+    "Each shows who owns it (or nobody yet) and how many of its tasks are open and done across the team. Tasks " +
+    "themselves stay private to the people on them: list_tasks with laneKey shows the person's own.",
+  input: z.object({}),
+  output: z.object({
+    lanes: z.array(z.object({ key: z.string(), title: z.string(), owner: z.object({ userId: z.string(), name: z.string() }).nullable(), you: z.boolean(), open: z.number(), done: z.number() })),
+  }),
+  actionClass: "read",
+  scope: "brand:read",
+  estCredits: 0,
+  visibility: "brand",
+  handler: async (_input, { ctx, db: tx }) => ({
+    lanes: (await listLanes(tx, ctx)).map((x) => ({ key: x.key, title: x.title, owner: x.owner && { userId: x.owner.id, name: x.owner.name }, you: x.you, open: x.open, done: x.done })),
+  }),
+});
+
+export const claimLaneTool = appTool({
+  name: "claim_lane",
+  description: "Take on a lane nobody owns yet, so the team knows the person is on it. Saves at once. If someone else owns it, say who and stop.",
+  input: z.object({ laneKey }),
+  output: laneOut,
+  actionClass: "personal",
+  scope: "brand:write",
+  estCredits: 0,
+  visibility: "brand",
+  handler: ({ laneKey: key }, { ctx, db: tx }) => claimLane(tx, ctx, key),
+});
+
+export const releaseLaneTool = appTool({
+  name: "release_lane",
+  description: "Give back a lane the person owns, so someone else can take it. The brand's owner or an admin can free anyone's lane. Saves at once.",
+  input: z.object({ laneKey }),
+  output: laneOut,
+  actionClass: "personal",
+  scope: "brand:write",
+  estCredits: 0,
+  visibility: "brand",
+  handler: ({ laneKey: key }, { ctx, db: tx }) => releaseLane(tx, ctx, key),
+});
+
+export const TASK_TOOLS = [listTeamTool, listTasksTool, getTaskTool, addTaskTool, assignTaskTool, updateTaskTool, listLanesTool, claimLaneTool, releaseLaneTool];

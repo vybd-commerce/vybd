@@ -82,7 +82,13 @@ export async function taskAction(_: PersonalFormState, form: FormData): Promise<
       const title = str(form, "title");
       if (!title) return { error: "Say what needs doing.", notice: null };
       const assigneeId = str(form, "assigneeId") || ctx.principalId;
-      const task = { title, ...(str(form, "notes") ? { notes: str(form, "notes") } : {}), ...(dueOn ? { dueOn } : {}), ...(str(form, "parentId") ? { parentId: str(form, "parentId") } : {}) };
+      const task = {
+        title,
+        ...(str(form, "notes") ? { notes: str(form, "notes") } : {}),
+        ...(dueOn ? { dueOn } : {}),
+        ...(str(form, "parentId") ? { parentId: str(form, "parentId") } : {}),
+        ...(str(form, "laneKey") ? { laneKey: str(form, "laneKey") } : {}),
+      };
       if (assigneeId === ctx.principalId) return result(await runner.run("add_task", task, ctx, key), () => "Added to your list.");
       return result(await runner.run("assign_task", { ...task, assigneeId }, ctx, key), (o) => `Given to ${(o.assignee as { name: string }).name}.`, "Sent to the owner to approve before it goes on their list.");
     }
@@ -98,6 +104,10 @@ export async function taskAction(_: PersonalFormState, form: FormData): Promise<
       const baseVersion = Number(str(form, "baseVersion")) || undefined;
       return result(await runner.run("update_task", { taskId, title, notes: str(form, "notes"), dueOn: dueOn || null, baseVersion }, ctx, key), (o) => (o.changed ? "Saved." : "Nothing changed."));
     }
+    case "claim":
+      return result(await runner.run("claim_lane", { laneKey: str(form, "laneKey") }, ctx, key), (o) => `The ${o.title} lane is yours.`);
+    case "release":
+      return result(await runner.run("release_lane", { laneKey: str(form, "laneKey") }, ctx, key), (o) => `The ${o.title} lane is free.`);
     default:
       return { error: "Unknown change.", notice: null };
   }
