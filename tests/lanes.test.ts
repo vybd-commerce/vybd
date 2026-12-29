@@ -25,19 +25,22 @@ let brandId: string;
 let owner: Ctx;
 let asha: Ctx;
 let ben: Ctx;
+let ada: Ctx;
 
 beforeAll(async () => {
-  const [o, a, b] = [await user("Olive"), await user("Asha"), await user("Ben")];
+  const [o, a, b, d] = [await user("Olive"), await user("Asha"), await user("Ben"), await user("Ada")];
   brandId = (await createBrand(o, { name: "Lane Co" })).id;
   await withBrand({ brandId, userId: o }, (tx) =>
     tx.insert(schema.members).values([
       { brandId, userId: a, role: "member" },
       { brandId, userId: b, role: "member" },
+      { brandId, userId: d, role: "admin" },
     ]),
   );
   owner = personCtx({ brandId, userId: o, role: "owner", surface: "web" });
   asha = personCtx({ brandId, userId: a, role: "member", surface: "web" });
   ben = personCtx({ brandId, userId: b, role: "member", surface: "web" });
+  ada = personCtx({ brandId, userId: d, role: "admin", surface: "web" });
 });
 
 afterAll(async () => {
@@ -51,6 +54,9 @@ describe("lanes", () => {
       ["research", null],
       ["product", null],
       ["sourcing", null],
+      ["marketing", null],
+      ["sales", null],
+      ["operations", null],
     ]);
   });
 
@@ -107,6 +113,60 @@ describe("lanes", () => {
   });
 
   it("names the lanes when a key is wrong", async () => {
-    expect(JSON.stringify(await run("add_task", { title: "x", laneKey: "marketing" }, asha))).toContain("positioning, research, product, sourcing");
+    expect(JSON.stringify(await run("add_task", { title: "x", laneKey: "legal" }, asha))).toContain(
+      "positioning, research, product, sourcing, marketing, sales, operations",
+    );
+  });
+});
+
+describe("managing lanes", () => {
+  it("lets only the owner and admins add, rename and remove lanes", async () => {
+    for (const [tool, input] of [
+      ["add_lane", { title: "Finance" }],
+      ["rename_lane", { laneKey: "sales", title: "Deals" }],
+      ["remove_lane", { laneKey: "sales" }],
+    ] as const) {
+      expect((await run(tool, input, ben)).status).not.toBe("done");
+    }
+    expect((await lanes(ben)).map((l) => l.key)).toContain("sales");
+  });
+
+  it("adds a lane at the end, and refuses a second with the same name", async () => {
+    expect(done(await run("add_lane", { title: "  Finance  " }, owner))).toMatchObject({ key: "finance", title: "Finance", changed: true });
+    expect((await lanes(asha)).at(-1)).toMatchObject({ key: "finance", owner: null });
+    const again = await run("add_lane", { title: "finance" }, ada);
+    expect(again.status).toBe("failed");
+    expect(JSON.stringify(again)).toContain("already a Finance lane");
+    expect(done(await run("add_lane", { title: "Legal & Compliance" }, ada))).toMatchObject({ key: "legal-compliance" });
+  });
+
+  it("renames a lane someone owns, keeping its owner and tasks", async () => {
+    done(await run("claim_lane", { laneKey: "sales" }, asha));
+    const t = done<{ taskId: string }>(await run("add_task", { title: "Pitch three stores", laneKey: "sales" }, asha));
+    expect(done(await run("rename_lane", { laneKey: "sales", title: "Partnerships" }, ada))).toMatchObject({
+      key: "partnerships",
+      from: "Sales",
+      changed: true,
+    });
+    expect(await lane(asha, "partnerships")).toMatchObject({ title: "Partnerships", you: true, open: 1 });
+    expect(done<{ lane: { key: string } | null }>(await run("get_task", { taskId: t.taskId }, asha)).lane?.key).toBe("partnerships");
+    expect(JSON.stringify(await run("rename_lane", { laneKey: "partnerships", title: "Finance" }, owner))).toContain("already a Finance lane");
+  });
+
+  it("holds renames to owners and admins in the database too", async () => {
+    // Ben claims a free lane and slips in a new title: the trigger stops it.
+    await expect(
+      withBrand({ brandId, userId: ben.principalId }, (tx) =>
+        tx.execute(q`update lanes set owner_id = ${ben.principalId}, title = 'Mine now' where brand_id = ${brandId} and key = 'operations'`),
+      ),
+    ).rejects.toThrow();
+    expect(await lane(ben, "operations")).toMatchObject({ title: "Operations", owner: null });
+  });
+
+  it("removes a lane and leaves its tasks with their people, outside any lane", async () => {
+    const t = done<{ taskId: string }>(await run("add_task", { title: "Book a lawyer", laneKey: "legal-compliance" }, asha));
+    expect(done(await run("remove_lane", { laneKey: "legal-compliance" }, owner))).toMatchObject({ title: "Legal & Compliance", tasksUnlaned: 1 });
+    expect((await lanes(asha)).map((l) => l.key)).not.toContain("legal-compliance");
+    expect(done<{ title: string; lane: unknown }>(await run("get_task", { taskId: t.taskId }, asha))).toMatchObject({ title: "Book a lawyer", lane: null });
   });
 });

@@ -5,7 +5,7 @@ import type { Ctx } from "@/lib/contracts";
 import { ForbiddenError, InvalidStateError, NotFoundError } from "@/lib/core";
 
 /**
- * Lanes: the brand's work split into areas (positioning, research, product, sourcing) that one teammate owns at a
+ * Lanes: the brand's work split into areas (positioning, research, marketing, …) that one teammate owns at a
  * time, so everyone can see who's on what. Tasks join a lane with their laneKey and stay private to the people on
  * them; the team sees only each lane's open and done counts (lane_task_counts(), migration 0036). Row-level
  * security lets a member claim only an unowned lane, for themselves, and free only their own unless they're an
@@ -92,4 +92,87 @@ export async function releaseLane(tx: Tx, ctx: Pick<Ctx, "brandId" | "principalI
     .returning({ id: l.id });
   if (!released) throw new InvalidStateError("This lane changed hands just now. Read the lanes again.");
   return { key: lane.key, title: lane.title, owner: null, changed: true };
+}
+
+export const LANE_LIMIT = 20;
+export const LANE_TITLE_MAX = 40;
+
+/** A lane's key from its title: "Sales & Partnerships" is sales-partnerships. */
+export function laneKeyOf(title: string) {
+  return title
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, LANE_TITLE_MAX)
+    .replace(/-+$/, "");
+}
+
+function cleanTitle(title: string) {
+  const t = title.trim().replace(/\s+/g, " ");
+  if (!t || t.length > LANE_TITLE_MAX) throw new InvalidStateError(`A lane's name is 1 to ${LANE_TITLE_MAX} characters.`);
+  const key = laneKeyOf(t);
+  if (!key) throw new InvalidStateError("A lane's name needs at least one letter or number.");
+  return { title: t, key };
+}
+
+function mustManage(ctx: Pick<Ctx, "role">) {
+  if (ctx.role !== "owner" && ctx.role !== "admin") throw new ForbiddenError("Only the brand's owner or an admin can add, rename or remove lanes.");
+}
+
+/**
+ * One lane change at a time per brand, so two people adding the same lane get a clear answer rather than a unique
+ * violation (which would end the transaction, and which the runner reads as a repeated request).
+ */
+const lockLanes = (tx: Tx, brandId: string) => tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`lanes:${brandId}`}))`);
+
+async function keyTaken(tx: Tx, brandId: string, key: string) {
+  const [x] = await tx.select({ title: l.title }).from(l).where(and(eq(l.brandId, brandId), eq(l.key, key)));
+  return x?.title ?? null;
+}
+
+/** Owner or admin: a new lane at the end, unowned. */
+export async function addLane(tx: Tx, ctx: Pick<Ctx, "brandId" | "role">, input: { title: string }) {
+  mustManage(ctx);
+  const { title, key } = cleanTitle(input.title);
+  await lockLanes(tx, ctx.brandId);
+  const taken = await keyTaken(tx, ctx.brandId, key);
+  if (taken) throw new InvalidStateError(`There's already a ${taken} lane.`);
+  const [{ n, top }] = await tx
+    .select({ n: sql<number>`count(*)::int`, top: sql<number>`coalesce(max(${l.position}), -1)::int` })
+    .from(l)
+    .where(eq(l.brandId, ctx.brandId));
+  if (n >= LANE_LIMIT) throw new InvalidStateError(`A brand has at most ${LANE_LIMIT} lanes. Remove one first.`);
+  await tx.insert(l).values({ brandId: ctx.brandId, key, title, position: top + 1 });
+  return { key, title, changed: true };
+}
+
+/**
+ * Owner or admin: a new name, and with it a new key, so the key the AI uses matches what people see. Tasks point at
+ * the lane itself, so they stay in it; its owner keeps it.
+ */
+export async function renameLane(tx: Tx, ctx: Pick<Ctx, "brandId" | "role">, input: { key: string; title: string }) {
+  mustManage(ctx);
+  const { title, key } = cleanTitle(input.title);
+  await lockLanes(tx, ctx.brandId);
+  const lane = await laneByKey(tx, ctx, input.key);
+  if (lane.title === title) return { key: lane.key, title, from: lane.title, changed: false };
+  if (key !== lane.key) {
+    const taken = await keyTaken(tx, ctx.brandId, key);
+    if (taken) throw new InvalidStateError(`There's already a ${taken} lane.`);
+  }
+  await tx.update(l).set({ key, title }).where(eq(l.id, lane.id));
+  return { key, title, from: lane.title, changed: true };
+}
+
+/** Owner or admin: the lane goes; its tasks stay with the people on them, outside any lane. */
+export async function removeLane(tx: Tx, ctx: Pick<Ctx, "brandId" | "role">, key: string) {
+  mustManage(ctx);
+  await lockLanes(tx, ctx.brandId);
+  const lane = await laneByKey(tx, ctx, key);
+  const [c] = await tx.execute<{ n: number }>(sql`select coalesce(sum(open + done), 0)::int as n from lane_task_counts() where lane_id = ${lane.id}`);
+  const owner = lane.ownerId ? await nameOf(tx, lane.ownerId) : null;
+  await tx.delete(l).where(eq(l.id, lane.id));
+  return { key: lane.key, title: lane.title, owner, tasksUnlaned: c?.n ?? 0 };
 }

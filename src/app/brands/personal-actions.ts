@@ -108,6 +108,22 @@ export async function taskAction(_: PersonalFormState, form: FormData): Promise<
       return result(await runner.run("claim_lane", { laneKey: str(form, "laneKey") }, ctx, key), (o) => `The ${o.title} lane is yours.`);
     case "release":
       return result(await runner.run("release_lane", { laneKey: str(form, "laneKey") }, ctx, key), (o) => `The ${o.title} lane is free.`);
+    case "add_lane": {
+      const title = str(form, "title");
+      if (!title) return { error: "Give the lane a name.", notice: null };
+      return result(await runner.run("add_lane", { title }, ctx, key), (o) => `Added the ${o.title} lane.`);
+    }
+    case "rename_lane": {
+      const title = str(form, "title");
+      if (!title) return { error: "Give the lane a name.", notice: null };
+      return result(await runner.run("rename_lane", { laneKey: str(form, "laneKey"), title }, ctx, key), (o) =>
+        o.changed ? `${o.from} is now ${o.title}.` : "Nothing changed.",
+      );
+    }
+    case "remove_lane":
+      return result(await runner.run("remove_lane", { laneKey: str(form, "laneKey") }, ctx, key), (o) =>
+        o.tasksUnlaned ? `Removed the ${o.title} lane. Its ${o.tasksUnlaned} tasks stay, outside any lane.` : `Removed the ${o.title} lane.`,
+      );
     default:
       return { error: "Unknown change.", notice: null };
   }

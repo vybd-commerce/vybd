@@ -27,4 +27,4 @@ export {
   type TaskRow,
   type TaskStatus,
 } from "./tasks";
-export { claimLane, laneByKey, listLanes, releaseLane, type LaneRow } from "./lanes";
+export { addLane, claimLane, laneByKey, laneKeyOf, LANE_LIMIT, LANE_TITLE_MAX, listLanes, releaseLane, removeLane, renameLane, type LaneRow } from "./lanes";

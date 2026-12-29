@@ -98,6 +98,9 @@ const TOOL_NOUNS: Record<string, string> = {
   list_lanes: "the lanes",
   claim_lane: "a lane taken on",
   release_lane: "a lane given back",
+  add_lane: "a lane added",
+  rename_lane: "a lane renamed",
+  remove_lane: "a lane removed",
 };
 
 export const toolNoun = (tool: string | null) => (tool ? (TOOL_NOUNS[tool] ?? tool.replace(/_/g, " ")) : "an action");

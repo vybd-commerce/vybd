@@ -3,7 +3,7 @@ import { z } from "zod";
 import { MAX_DELEGATION_DEPTH } from "@/lib/contracts";
 import { appTool } from "@/lib/core";
 import { teamMembers } from "@/lib/identity";
-import { claimLane, createTask, getTask, listLanes, listTasks, releaseLane, subtasksOf, TASK_LISTS, TASK_STATUSES, updateTask, type TaskRow } from "@/lib/personal";
+import { addLane, claimLane, createTask, getTask, LANE_TITLE_MAX, listLanes, listTasks, releaseLane, removeLane, renameLane, subtasksOf, TASK_LISTS, TASK_STATUSES, updateTask, type TaskRow } from "@/lib/personal";
 
 /**
  * M4: tasks and handing work on. A task is on one person's list and only the people on it (who gave it, who does
@@ -182,7 +182,7 @@ const laneOut = z.object({ key: z.string(), title: z.string(), owner: z.string()
 export const listLanesTool = appTool({
   name: "list_lanes",
   description:
-    "The brand's lanes: areas of work (positioning, research, product, sourcing) that one teammate owns at a time. " +
+    "The brand's lanes: areas of work (such as positioning, research, product, marketing, sales) that one teammate owns at a time. " +
     "Each shows who owns it (or nobody yet) and how many of its tasks are open and done across the team. Tasks " +
     "themselves stay private to the people on them: list_tasks with laneKey shows the person's own.",
   input: z.object({}),
@@ -222,4 +222,56 @@ export const releaseLaneTool = appTool({
   handler: ({ laneKey: key }, { ctx, db: tx }) => releaseLane(tx, ctx, key),
 });
 
-export const TASK_TOOLS = [listTeamTool, listTasksTool, getTaskTool, addTaskTool, assignTaskTool, updateTaskTool, listLanesTool, claimLaneTool, releaseLaneTool];
+/** Changing which lanes a brand has: its owner and admins only (row-level security holds the same line). */
+const manageLanes = {
+  actionClass: "personal",
+  scope: "brand:write",
+  estCredits: 0,
+  visibility: "brand",
+  roles: ["owner", "admin"],
+} as const;
+const laneTitle = z.string().trim().min(1).max(LANE_TITLE_MAX);
+
+export const addLaneTool = appTool({
+  ...manageLanes,
+  name: "add_lane",
+  description: "Add a lane to the brand, such as Finance or Legal. Owner or admin only. Nobody owns it at first. Saves at once.",
+  input: z.object({ title: laneTitle.describe("The lane's name, such as 'Finance'.") }),
+  output: z.object({ key: z.string(), title: z.string(), changed: z.boolean() }),
+  handler: (input, { ctx, db: tx }) => addLane(tx, ctx, input),
+});
+
+export const renameLaneTool = appTool({
+  ...manageLanes,
+  name: "rename_lane",
+  description: "Rename a lane. Owner or admin only. Its key changes to match the new name; its owner and tasks stay. Saves at once.",
+  input: z.object({ laneKey, title: laneTitle.describe("The new name.") }),
+  output: z.object({ key: z.string(), title: z.string(), from: z.string(), changed: z.boolean() }),
+  handler: ({ laneKey: key, title }, { ctx, db: tx }) => renameLane(tx, ctx, { key, title }),
+});
+
+export const removeLaneTool = appTool({
+  ...manageLanes,
+  name: "remove_lane",
+  description:
+    "Remove a lane. Owner or admin only. Its tasks stay with the people on them, outside any lane. Confirm with the person " +
+    "first, saying who owns the lane and how many tasks it has (from list_lanes). Saves at once.",
+  input: z.object({ laneKey }),
+  output: z.object({ key: z.string(), title: z.string(), owner: z.string().nullable(), tasksUnlaned: z.number() }),
+  handler: ({ laneKey: key }, { ctx, db: tx }) => removeLane(tx, ctx, key),
+});
+
+export const TASK_TOOLS = [
+  listTeamTool,
+  listTasksTool,
+  getTaskTool,
+  addTaskTool,
+  assignTaskTool,
+  updateTaskTool,
+  listLanesTool,
+  claimLaneTool,
+  releaseLaneTool,
+  addLaneTool,
+  renameLaneTool,
+  removeLaneTool,
+];

@@ -94,7 +94,7 @@ describe("listing", () => {
     // The app directories ask for a title and honest safety hints on every tool.
     for (const t of tools) {
       expect(t.title, t.name).toBeTruthy();
-      expect(t.annotations?.destructiveHint, t.name).toBe(/^(delete_|forget$)/.test(t.name));
+      expect(t.annotations?.destructiveHint, t.name).toBe(/^(delete_|forget$|remove_lane$)/.test(t.name));
     }
     const update = tools.find((t) => t.name === "update_brief")!;
     expect(update.annotations).toMatchObject({ readOnlyHint: false });
