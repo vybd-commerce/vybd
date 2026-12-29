@@ -1,11 +1,9 @@
 // M3 beliefs and policy. Other modules import from "@/lib/policy" only (rule 1).
 export { createPolicyEngine, loadBrandPolicy } from "./engine";
-export { decide, DEFAULT_DAILY_INSTANT_CREDITS, EMPTY_POLICY, type BrandPolicy, type ClassSetting } from "./decide";
+export { decide, EMPTY_POLICY, type BrandPolicy, type ClassSetting } from "./decide";
 export { RULE_CHECK, bannedWordsIn, parseMoneyCents, violates, type HardRule, type RuleCheck } from "./rules";
 export { createApprovalService, remindOwners, type DecidedEvent } from "./approvals";
 export {
-  BELIEF_KINDS,
-  MAX_BELIEF_CHARS,
   beliefVersions,
   createBelief,
   describeCheck,
@@ -23,7 +21,6 @@ export {
 } from "./beliefs";
 export {
   CLASS_RULES,
-  MODE_LABELS,
   approvalSettings,
   describeSettingChange,
   normalizeSetting,

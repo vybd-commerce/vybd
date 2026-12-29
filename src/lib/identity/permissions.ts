@@ -18,11 +18,6 @@ export function roleCan(role: MemberRole, permission: Permission) {
   return GRANTS[permission].includes(role);
 }
 
-/** M1's can(): what the principal may do. An agent acting for them gets no more. */
-export function can(ctx: Pick<Ctx, "role">, permission: Permission) {
-  return roleCan(ctx.role, permission);
-}
-
 /**
  * M1's canSee(): the filter on every read path. Private items are their owner's alone; restricted items need
  * one of the item's roles (default: owner and admin); brand and shareable items are open to every member.

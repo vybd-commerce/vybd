@@ -16,9 +16,8 @@ export {
   type BriefVersion,
 } from "./brief";
 // P0-17: the Phase 0 stand-in for search, uploads and promotion. Phase 1 replaces it behind KnowledgeService.
-export { createFakeKnowledge, approxTokens, type FakeKnowledge, type KnowledgeItem, type KnowledgeSeed } from "./fake";
+export { createFakeKnowledge, type FakeKnowledge, type KnowledgeItem, type KnowledgeSeed } from "./fake";
 export {
-  chunkText,
   createItem,
   deleteItem,
   fileForDownload,
@@ -27,15 +26,11 @@ export {
   searchItems,
   similarTitles,
   staleCount,
-  staleWhy,
-  KNOWLEDGE_STALE_AFTER_DAYS,
   stageFile,
-  STAGED_FILE_GRACE_MS,
   sweepStagedFiles,
   titlesOf,
   toTsQuery,
   updateItem,
-  visibleTo,
   type ItemChange,
   type ItemDetail,
   type ItemFile,
@@ -45,4 +40,4 @@ export {
   type KnowledgeKind,
   type NewItem,
 } from "./store";
-export { ACCEPTED, extractText, kindOf, MAX_TEXT_CHARS, MAX_UPLOAD_BYTES, mimeOf, UploadError, type FileKind } from "./extract";
+export { ACCEPTED, extractText, mimeOf, UploadError, type FileKind } from "./extract";

@@ -13,13 +13,8 @@ import { createFakeWorkBridge, type FakeWorkBridge } from "@/lib/work-bridge";
 import { CREDITS_PER_SEAT, ROOTWELL_BELIEFS, ROOTWELL_BRIEF, ROOTWELL_NAME, ROOTWELL_SOURCES, ROOTWELL_TEAM, rootwellKnowledge, type TeamKey } from "./rootwell";
 
 export {
-  CREDITS_PER_SEAT,
-  ROOTWELL_BELIEFS,
-  ROOTWELL_BRIEF,
-  ROOTWELL_NAME,
   ROOTWELL_SOURCES,
   ROOTWELL_TEAM,
-  rootwellKnowledge,
   type TeamKey,
 } from "./rootwell";
 

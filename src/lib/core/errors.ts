@@ -1,4 +1,4 @@
-/** Service errors carry an HTTP status; errorResponse() in core/http maps them. */
+/** Service errors carry an HTTP status. */
 export class NotFoundError extends Error {
   status = 404;
 }

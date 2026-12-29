@@ -1,0 +1,8 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["scripts/*.{ts,mts,mjs}", "evals/**/*.eval.ts"],
+  "ignore": ["tests/stubs/**"],
+  "ignoreExportsUsedInFile": true,
+  "ignoreIssues": { "src/lib/work/contract.ts": ["exports"] },
+  "rules": { "types": "warn" }
+}

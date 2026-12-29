@@ -151,5 +151,3 @@ export function initTracing(opts: { exporter?: SpanExporter; service?: string } 
     context.disable();
   };
 }
-
-export const tracingEnabled = () => provider !== null;

@@ -14,7 +14,6 @@ import { devCheckoutAllowed } from "./stripe";
  */
 
 export const WORK_PREFIX = "work:";
-export const isWorkType = (type: string) => type.startsWith(WORK_PREFIX);
 
 /** What the brand pays up front: the fixed reward plus Vybd's fee for one-off work; nothing for billed work. */
 export function upfrontCents(t: Template) {
