@@ -8,6 +8,8 @@ vybd-agent (`vybd-commerce/vybd-agent`, public) is being folded into this app. N
 
 The plan is in `HANDOFF.md`. Each row below says what happens to one vybd-agent feature.
 
+**Closed on 2026-12-28.** Every feature has a decision. Nothing more is folded in from vybd-agent's code: rows still marked **To port** or **To review** are rebuilt in this app as new work (HANDOFF plan, step 3), with the `archive/agent-*` branches as reference only. This file is no longer updated.
+
 | vybd-agent feature | Where it lives | Status | In this app |
 |---|---|---|---|
 | Brief, brand page, brand state, events, context | `main`: `src/lib/services/{brief,brands,brand-state,events,context}.ts` | **Replaced** | `knowledge/`, `surfaces/`, `core/` events |

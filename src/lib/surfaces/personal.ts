@@ -5,7 +5,7 @@ import type { ApprovalItem, Ctx } from "@/lib/contracts";
 import { withBrand } from "@/lib/core";
 import { teamMembers } from "@/lib/identity";
 import { approvalSettings } from "@/lib/policy";
-import { getMemory, listLanes, listTasks, recallMemory, subtasksOf, teammateName, type TaskList, type TaskStatus } from "@/lib/personal";
+import { listLanes, listTasks, recallMemory, subtasksOf, teammateName, type TaskList, type TaskStatus } from "@/lib/personal";
 import type { SettingCard } from "./settings";
 
 /** M4's pages: the person's own memory and their tasks. Both show only what is the viewer's own (row-level security). */
@@ -41,10 +41,6 @@ export async function memoryView(ctx: Ctx, opts: { query?: string; page?: number
       })),
     };
   });
-}
-
-export async function memoryNoteView(ctx: Ctx, id: string) {
-  return withBrand(scope(ctx), (tx) => getMemory(tx, ctx, id).catch(() => null));
 }
 
 export async function tasksView(ctx: Ctx, opts: { list?: TaskList; status?: TaskStatus | "any"; laneKey?: string } = {}) {

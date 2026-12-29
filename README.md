@@ -284,7 +284,7 @@ drizzle/                  SQL migrations, in order (generated, plus hand-written
 tests/                    Vitest tests; each file sets up its own brand in the test database
 evals/                    policy and prompt-injection eval sets (free, part of `pnpm test`) and behaviour evals (paid)
 scripts/                  database setup, seed, try-it scripts
-spikes/                   throwaway experiments; not part of the app
+.railway/railway.ts       Railway infrastructure as code for the app service
 ```
 
 ### Things to know before changing code
@@ -359,7 +359,7 @@ Add the page to the sidebar in `src/app/brands/[brandId]/layout.tsx`. Check it a
 
 One service runs the web app and the worker together (`scripts/start.mjs`), because they share the uploads volume. It updates the database first, and won't start with settings missing or unsafe; the log says which.
 
-1. A Postgres service with pgvector, and this repo as a service (it builds from `Dockerfile`; `railway.json` has the health check).
+1. A Postgres service with pgvector, and this repo as a service. It builds from `Dockerfile`. The service's build, health check, restart policy, domain and volume are declared in `.railway/railway.ts` (Railway's infrastructure as code). Until production is cut over to it, Railway still reads `railway.json`; see `HANDOFF.md`.
 2. A volume on the app service, mounted at `/data`.
 3. Settings on the app service: `DATABASE_URL_OWNER` (the Postgres login), `DATABASE_URL` (the same address with user `vybd_app` and a new password: it's created on first start), `APP_URL`, `AUTH_SECRET`, `AUTH_TRUST_HOST=true`, `UPLOAD_DIR=/data/uploads`, `OPERATOR_EMAILS`, and Google and/or Resend sign-in. Set `AGENT_MODEL=fake` while the web chat is off, so no model is ever called.
 4. Turn on backups for Postgres and the volume.
@@ -415,7 +415,7 @@ If you're Claude Code (or another coding agent) working in this repo:
 
 - Read this README and `AGENTS.md` first. Follow [Things to know before changing code](#things-to-know-before-changing-code).
 - Use Node 24. If `node -v` is older, prefix commands with the Node 24 path (on a Homebrew Mac: `export PATH=/opt/homebrew/opt/node@24/bin:$PATH`).
-- Before saying a change is done, run `pnpm typecheck && pnpm lint && pnpm test`, and `pnpm build` with the dev server stopped. For UI changes, open the page in a real browser at desktop and phone widths, as both an owner and a member.
+- Before saying a change is done, run `pnpm typecheck && pnpm lint && pnpm test`, and `pnpm build` with the dev server stopped. `pnpm knip` finds unused files, exports and dependencies; keep it passing. For UI changes, open the page in a real browser at desktop and phone widths, as both an owner and a member.
 - Use `pnpm db:generate` for migrations, never hand-write the generated part. Do hand-write the row-level security for new brand tables.
 - Don't run paid evals or real model calls, don't commit `.env.local`, and don't push or open pull requests unless asked.
 - If you start a dev server or worker, stop it when you're done.

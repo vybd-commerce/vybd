@@ -5,18 +5,15 @@ export {
   DECLINED_CLAIM_DAYS,
   UNSENT_CLAIM_DAYS,
   normalize,
-  numbersOf,
-  quoteOnPage,
   RESEARCH_KINDS,
   shelfLifeOf,
-  siteOf,
   type BrainFact,
   type CheckResult,
   type ClaimToCheck,
   type CompetitorField,
   type ResearchKind,
 } from "./checks";
-export { fetchPage, htmlToText, isPrivateAddress, type PageResult } from "./fetch-page";
+export { type PageResult } from "./fetch-page";
 export { METHODS } from "./method";
 export { loadPages, sourceProblem } from "./sources";
 export {

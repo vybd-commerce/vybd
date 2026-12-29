@@ -3,7 +3,6 @@ export {
   deleteProduct,
   findProducts,
   getProduct,
-  handleOf,
   keepHiddenCosts,
   keepOmittedSuppliers,
   MONEY,
@@ -11,7 +10,6 @@ export {
   priceRange,
   PRODUCT_STATUSES,
   productVersions,
-  toInput,
   updateProduct,
   WEIGHT_UNITS,
   type FindProducts,
@@ -25,8 +23,6 @@ export {
   type WeightUnit,
 } from "./store";
 export {
-  assertSeesSuppliers,
-  bannedSupplierNames,
   createSupplier,
   deleteSupplier,
   getSupplier,

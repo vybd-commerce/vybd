@@ -376,7 +376,11 @@ export async function introspectToken(raw: string) {
   return scopes.includes("work") ? { ...base, email: row.email ?? undefined, name: row.name ?? undefined } : base;
 }
 
-/** Sweep expired OAuth rows and old rate-limit windows. Safe to run any time; the worker runs it daily. */
+/**
+ * Sweep expired OAuth rows and old rate-limit windows. Safe to run any time.
+ * Not scheduled yet: nothing calls it (see HANDOFF.md). Wire it into the worker's sweep.
+ * @public
+ */
 export async function cleanupExpired() {
   await db.execute(sql`delete from oauth_codes where expires_at < now()`);
   // Refresh tokens live 30 days from issue; rotated (revoked) rows are dead at once.
