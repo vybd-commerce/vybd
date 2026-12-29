@@ -60,7 +60,9 @@ describe("scopes", () => {
     for (const raw of [null, undefined, "", "vybd", "brand:reed", "toString", "constructor", "openid offline_access"]) {
       expect(parseStoredScopes(raw)).toEqual([]);
     }
-    expect(parseStoredScopes("work brand:read")).toEqual(["brand:read"]);
+    expect(parseStoredScopes("workshop brand:read")).toEqual(["brand:read"]);
+    // work is vybd-work's scope (its CONTRACT.md §2): contributors' tokens carry it.
+    expect(parseStoredScopes("work brand:read")).toEqual(["brand:read", "work"]);
   });
 
   it("narrows on refresh but never widens or accepts unknown scopes", () => {

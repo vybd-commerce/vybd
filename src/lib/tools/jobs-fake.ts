@@ -1,29 +1,14 @@
 import { randomUUID } from "node:crypto";
 import type { Ctx, JobService, JobStatus } from "@/lib/contracts";
 import { InvalidStateError, NotFoundError } from "@/lib/core";
+import { JOB_TRANSITIONS, JOB_TYPES } from "@/lib/jobs";
 
 /**
  * M5 jobs fake (P0-17): fixed-price jobs in memory, kept apart per brand, with the job state machine Phase 1
  * keeps. Approving a job is an Action through evaluate() (paid_job always asks); this fake only moves states.
  */
 
-/** Phase 0 price list, from the pricing proposal (docs/pricing.md). ETAs are placeholders. */
-export const JOB_TYPES: Readonly<Record<string, { title: string; priceCents: number; etaDays: number }>> = {
-  find_suppliers: { title: "Find suppliers", priceCents: 14_900, etaDays: 7 },
-  supplier_visit: { title: "Supplier check with a factory visit", priceCents: 39_900, etaDays: 14 },
-};
-
-/** Where a job may go next. Delivered work can go back for a revision; accepted, cancelled and failed are final. */
-export const JOB_TRANSITIONS: Readonly<Record<JobStatus, readonly JobStatus[]>> = {
-  draft: ["quoted", "cancelled"],
-  quoted: ["approved", "cancelled"],
-  approved: ["in_progress", "cancelled"],
-  in_progress: ["delivered", "failed", "cancelled"],
-  delivered: ["accepted", "in_progress"],
-  accepted: [],
-  cancelled: [],
-  failed: [],
-};
+export { JOB_TYPES, JOB_TRANSITIONS };
 
 export interface FakeJobs extends JobService {
   /** Moves a job along the state machine; an operator or the approval does this in Phase 1. */

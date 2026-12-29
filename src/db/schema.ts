@@ -1144,3 +1144,67 @@ export const rateLimits = pgTable(
   },
   (t) => [primaryKey({ columns: [t.key, t.windowStart] })],
 );
+
+// ---------- Jobs (src/lib/jobs) ----------
+
+export const jobStatus = pgEnum("job_status", ["draft", "quoted", "approved", "in_progress", "delivered", "accepted", "cancelled", "failed"]);
+/** Who does the work: a Vybd operator, or a contributor through vybd-work. */
+export const jobFulfiller = pgEnum("job_fulfiller", ["operator", "ecosystem"]);
+export const jobEventKind = pgEnum("job_event_kind", ["status", "progress", "message", "result"]);
+
+/**
+ * Paid work a brand orders, at a fixed price. Any member asks for a quote; only the owner approves it (a paid_job
+ * action, which always asks) and pays. Operators see every job through their own policy (drizzle/0034_jobs.sql).
+ */
+export const jobs = pgTable(
+  "jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    type: text("type").notNull(),
+    spec: jsonb("spec").$type<Record<string, unknown>>().notNull().default({}),
+    status: jobStatus("status").notNull().default("quoted"),
+    priceCents: integer("price_cents").notNull(),
+    etaDays: integer("eta_days").notNull(),
+    fulfiller: jobFulfiller("fulfiller").notNull().default("operator"),
+    operatorId: userRef("operator_id"),
+    /** The vybd-work engagement, for ecosystem jobs, and its one task when it is one-off. */
+    engagementId: text("engagement_id"),
+    workTaskId: text("work_task_id"),
+    /** Who approved it: the engagement is posted on their behalf (X-Act-As). */
+    approvedBy: userRef("approved_by"),
+    checkoutSession: text("checkout_session"),
+    paymentIntent: text("payment_intent"),
+    result: jsonb("result").$type<{ summary: string; links: string[] }>(),
+    createdBy: userRef("created_by"),
+    createdAt: created(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [index("jobs_brand_idx").on(t.brandId, t.createdAt), index("jobs_status_idx").on(t.status, t.updatedAt)],
+);
+
+/** What happened to a job, in order: status changes, operator progress, messages, the result. Insert-only. */
+export const jobEvents = pgTable(
+  "job_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    brandId: brandId(),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    kind: jobEventKind("kind").notNull(),
+    payload: jsonb("payload").$type<Record<string, unknown>>().notNull().default({}),
+    actorKind: actorKind("actor_kind").notNull(),
+    actorId: text("actor_id"),
+    createdAt: created(),
+  },
+  (t) => [index("job_events_job_idx").on(t.jobId, t.createdAt)],
+);
+
+/** vybd-work webhook deliveries already applied (CONTRACT.md §5: dedupe on X-Vybd-Delivery). Not readable by the app. */
+export const workDeliveries = pgTable("work_deliveries", {
+  id: text("id").primaryKey(),
+  event: text("event").notNull(),
+  jobId: uuid("job_id"),
+  receivedAt: timestamp("received_at").notNull().defaultNow(),
+});

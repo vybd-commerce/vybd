@@ -78,6 +78,19 @@ export const TOOL_TITLES: Record<string, string> = {
   delete_persona: "Delete a persona",
   start_market_snapshot: "Start a market snapshot",
   save_snapshot: "Add a market snapshot",
+  quote_job: "Get a quote for a job",
+  approve_job: "Approve and pay for a job",
+  list_jobs: "Read jobs",
+  get_job: "Read a job",
+  cancel_job: "Cancel a job",
+  review_job: "Accept or send back a job",
+  list_work_templates: "See Vybd Work templates",
+  post_work: "Ask for work from Vybd Work",
+  get_work: "Read a Vybd Work engagement",
+  verify_outcome: "Verify a reported outcome",
+  respond_request: "Answer a contributor's request",
+  choose_applicant: "Choose a contributor",
+  find_partners: "Find partners",
 };
 
 /** Tools that remove something for good. Edits aren't here: the earlier version is kept. */

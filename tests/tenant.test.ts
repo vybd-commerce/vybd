@@ -82,6 +82,8 @@ async function fillBrand(tx: Tx, brandId: string, userId: string) {
     .values({ brandId, competitorId: rival.id, field: "price", claim: "$1", sourceUrl: "https://x.example", quote: "$1", checkedAt: new Date(), addedBy: userId });
   const [usage] = await tx.insert(schema.usageEvents).values({ brandId, runId: run.id, kind: "model", model: "claude", costUsd: "0.01" }).returning();
   await tx.insert(schema.creditLedger).values({ brandId, delta: "-1", reason: "usage", usageEventId: usage.id });
+  const [job] = await tx.insert(schema.jobs).values({ brandId, type: "find_suppliers", spec: { details: "secret" }, priceCents: 14900, etaDays: 7 }).returning();
+  await tx.insert(schema.jobEvents).values({ brandId, jobId: job.id, kind: "status", payload: { to: "quoted" }, actorKind: "person", actorId: userId });
 }
 
 

@@ -114,6 +114,7 @@ function navItems(shell: Shell) {
     ...(shell.chatEnabled ? [{ href: `${base}/chat`, label: "Chat", exact: true, count: 0 }] : []),
     { href: `${base}/approvals`, label: "Approvals", exact: false, count: shell.pendingCount },
     { href: `${base}/tasks`, label: "Tasks", exact: false, count: shell.openTasks, countLabel: "open" },
+    { href: `${base}/jobs`, label: "Jobs", exact: false, count: 0 },
     { href: `${base}/ideas`, label: "Ideas", exact: false, count: 0 },
     { href: `${base}/copy`, label: "Copy", exact: false, count: 0 },
     { href: `${base}/prices`, label: "Prices", exact: false, count: 0 },
