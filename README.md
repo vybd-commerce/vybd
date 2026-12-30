@@ -29,6 +29,8 @@ Phase 1 is the pilot: a three-person team on a sample brand runs Shape and Valid
 
 > **Status: invite-only beta.** Live at `app.vybd.ai` on Railway (MCP at `https://app.vybd.ai/api/mcp`). Only invited people get in; everyone else joins the waitlist. There is **no hosted "brand agent"**: each person's agent is their own Claude, connected over MCP. An old built-in chat agent still exists in the code but is switched off and isn't part of the plan (see [Things to know before changing code](#things-to-know-before-changing-code)).
 
+Testing the app without touching code? Start with [`TESTING.md`](TESTING.md).
+
 **Contents:** [How it works](#how-it-works) · [Setup](#setup-about-10-minutes) · [Using the app](#using-the-app) · [Connect Claude](#connect-claude-over-mcp) · [Working on the code](#working-on-the-code) · [How to add things](#how-to-add-things) · [Optional services](#optional-services) · [Troubleshooting](#troubleshooting) · [For AI coding assistants](#for-ai-coding-assistants)
 
 ---
