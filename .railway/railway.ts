@@ -17,7 +17,11 @@ export const partial = "vybd";
 const build = { buildEnvironment: "V3", builder: "DOCKERFILE", dockerfilePath: "Dockerfile" } as const;
 const migrate = "node --import tsx scripts/db-setup.ts";
 
-export default defineRailway(() => {
+export default defineRailway((ctx) => {
+  // production serves app.vybd.ai; staging (from main) serves staging.app.vybd.ai.
+  // IaC can't register a new custom domain: add one with `railway domain` first, then list it here.
+  const domains = [ctx.isEnvironment("production") ? "app.vybd.ai" : "staging.app.vybd.ai"];
+
   // Uploaded files (UPLOAD_DIR=/data/uploads). Only the web service mounts it.
   const uploads = volume("vybd-volume", { region: "iad", sizeMB: 5000 });
 
@@ -29,7 +33,7 @@ export default defineRailway(() => {
     healthcheck: "/api/health",
     healthcheckTimeout: 300,
     replicas: { iad: 1 },
-    domains: ["app.vybd.ai"],
+    domains,
     volumeMounts: { "/data": uploads },
   });
 
