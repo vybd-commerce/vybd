@@ -359,7 +359,7 @@ Add the page to the sidebar in `src/app/brands/[brandId]/layout.tsx`. Check it a
 
 One service runs the web app and the worker together (`scripts/start.mjs`), because they share the uploads volume. It updates the database first, and won't start with settings missing or unsafe; the log says which.
 
-1. A Postgres service with pgvector, and this repo as a service. It builds from `Dockerfile`. The service's build, health check, restart policy, domain and volume are declared in `.railway/railway.ts` (Railway's infrastructure as code). Until production is cut over to it, Railway still reads `railway.json`; see `HANDOFF.md`.
+1. A Postgres service with pgvector, and this repo as a service. It builds from `Dockerfile`. The service's build, health check, restart policy, domain and volume are declared in `.railway/railway.ts` (Railway's infrastructure as code). Preview a change with `railway config plan`, then `railway config apply`.
 2. A volume on the app service, mounted at `/data`.
 3. Settings on the app service: `DATABASE_URL_OWNER` (the Postgres login), `DATABASE_URL` (the same address with user `vybd_app` and a new password: it's created on first start), `APP_URL`, `AUTH_SECRET`, `AUTH_TRUST_HOST=true`, `UPLOAD_DIR=/data/uploads`, `OPERATOR_EMAILS`, and Google and/or Resend sign-in. Set `AGENT_MODEL=fake` while the web chat is off, so no model is ever called.
 4. Turn on backups for Postgres and the volume.
