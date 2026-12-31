@@ -15,12 +15,12 @@ The person running this isn't an engineer: explain in plain words, and give exac
 The plan is in five phases: A move the repo, B clean up, C split web and worker into a pnpm workspace (`apps/web`, `apps/worker`, `packages/core`), D Railway `staging` environment, E CI/CD with promotion to production.
 
 - **A, done:** #5, #6 and #7 merged into `main`; repo moved to `vybd-commerce`.
-- **B, this PR:** `spikes/` deleted; unused exports and dead code removed (`pnpm knip` now passes); `.railway/railway.ts` replaces `railway.json`.
-- **Railway cutover, needs the person, before 2027-01-01.** Config as Code (`railway.json`) stops working on that date. `railway config plan` against production shows no destructive change, only the values `railway.json` sets today moving onto the service. Run these from `main` with the project linked, in order:
-  1. `railway config migrate cutover` (switches the service off `railway.json`; `railway config migrate undo` reverses it).
-  2. `railway config plan`, then check it changes only build, health check and restart policy.
-  3. `railway config apply`.
-  4. Then delete `railway.json` in a PR. Until cutover, keep it: Railway reads it on every deploy.
+- **B, done (#8):** `spikes/` deleted; dead code removed (`pnpm knip` passes); `.railway/railway.ts` replaced `railway.json`. Production was cut over to it on 2026-12-28 (that apply redeployed the same code; health 200).
+- **C, this PR:** web and worker are separate services from one image (see README, Hosting). The staged-file sweep moved from the worker to the web, since only the web can mount the uploads volume. Both run `db-setup` as their pre-deploy step under an advisory lock (polled, because DBOS's `CREATE INDEX CONCURRENTLY` deadlocks against a blocked lock call). `scripts/start.mjs` is gone. The workspace folder split (`apps/`, `packages/`) is deferred: not needed for staging or promotion.
+- **Until D is done, don't `railway up` from `main` to production.** The web service would start alone (the Dockerfile's default command) and nothing would run agent runs or sweeps. Production rollout, in order:
+  1. Set the worker's variables in Railway as references to `vybd`'s (README, Hosting, step 4).
+  2. `railway config plan`: expect `+ worker`, and `vybd` gaining a start and a pre-deploy command. Then `railway config apply`.
+  3. Deploy both services from the same commit (Phase D connects them to GitHub).
 - **Found by the cleanup, not fixed:** `cleanupExpired()` in `identity/oauth.ts` (expired OAuth codes and tokens, old rate-limit windows) is never called, though its comment said the worker ran it daily. Add it to the worker's sweep.
 
 ## Plan, in order

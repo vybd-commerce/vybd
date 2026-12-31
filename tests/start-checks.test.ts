@@ -28,4 +28,16 @@ describe("starting in production", () => {
   ])("refuses %o", (change, why) => {
     expect(startProblems({ ...good, ...change }).join(" ")).toMatch(why);
   });
+
+  it("starts the worker without the uploads folder or sign-in, which only the web uses", () => {
+    expect(startProblems({ ...good, UPLOAD_DIR: undefined, AUTH_GOOGLE_ID: "" }, "worker")).toEqual([]);
+  });
+  it.each([
+    [{ DATABASE_URL: "" }, /DATABASE_URL is missing/],
+    [{ DATABASE_URL_OWNER: "" }, /pre-deploy/],
+    [{ AUTH_SECRET: "" }, /AUTH_SECRET is missing/],
+    [{ DATABASE_URL: good.DATABASE_URL_OWNER }, /not the owner/],
+  ])("refuses to start the worker with %o", (change, why) => {
+    expect(startProblems({ ...good, ...change }, "worker").join(" ")).toMatch(why);
+  });
 });

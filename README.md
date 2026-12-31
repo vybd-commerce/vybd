@@ -357,12 +357,18 @@ Add the page to the sidebar in `src/app/brands/[brandId]/layout.tsx`. Check it a
 
 ## Hosting (Railway)
 
-One service runs the web app and the worker together (`scripts/start.mjs`), because they share the uploads volume. It updates the database first, and won't start with settings missing or unsafe; the log says which.
+Two services from one image (`Dockerfile`), declared in `.railway/railway.ts`:
 
-1. A Postgres service with pgvector, and this repo as a service. It builds from `Dockerfile`. The service's build, health check, restart policy, domain and volume are declared in `.railway/railway.ts` (Railway's infrastructure as code). Until production is cut over to it, Railway still reads `railway.json`; see `HANDOFF.md`.
+- **`vybd`, the web app**: pages, API, MCP and sign-in. It holds the uploads volume and `app.vybd.ai`, and also deletes uploads that never became knowledge.
+- **`worker`**: agent runs and the every-minute sweep (reminders, resumes, stale rows). It serves no HTTP and mounts no volume.
+
+Each service updates the database in its pre-deploy step (`node --import tsx scripts/db-setup.ts`), so neither starts new code on an old schema; an advisory lock lets them run at once. Each then starts with `node scripts/start-service.mjs web|worker`, which refuses to start with settings missing or unsafe (the log says which) and drops the owner's login before running the service.
+
+1. A Postgres service with pgvector. Then `railway config plan` and `railway config apply` create or update `vybd` and `worker` from `.railway/railway.ts`.
 2. A volume on the app service, mounted at `/data`.
-3. Settings on the app service: `DATABASE_URL_OWNER` (the Postgres login), `DATABASE_URL` (the same address with user `vybd_app` and a new password: it's created on first start), `APP_URL`, `AUTH_SECRET`, `AUTH_TRUST_HOST=true`, `UPLOAD_DIR=/data/uploads`, `OPERATOR_EMAILS`, and Google and/or Resend sign-in. Set `AGENT_MODEL=fake` while the web chat is off, so no model is ever called.
-4. Turn on backups for Postgres and the volume.
+3. Settings on the web service (`vybd`): `DATABASE_URL_OWNER` (the Postgres login), `DATABASE_URL` (the same address with user `vybd_app` and a new password: it's created on first start), `APP_URL`, `AUTH_SECRET`, `AUTH_TRUST_HOST=true`, `UPLOAD_DIR=/data/uploads`, `OPERATOR_EMAILS`, and Google and/or Resend sign-in. Set `AGENT_MODEL=fake` while the web chat is off, so no model is ever called.
+4. Settings on `worker`: the same, as references to the web service's values (`${{vybd.DATABASE_URL}}` and so on), except `UPLOAD_DIR` and the sign-in keys. It needs `DATABASE_URL_OWNER` for its pre-deploy step, plus the model, Stripe and vybd-work keys if those are on. Postgres reached through a pooler (Neon's `-pooler` host) can't hold the setup lock: give `DATABASE_URL_OWNER` the direct address.
+5. Turn on backups for Postgres and the volume.
 
 Changing `APP_URL` later means everyone has to connect their AI again. Changing `AUTH_SECRET` ends every shared invite link.
 
