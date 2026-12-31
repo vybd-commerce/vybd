@@ -1,9 +1,7 @@
 import { defineRailway, project, service, volume } from "railway/iac";
 
-// Railway infrastructure as code for the app service. Replaces railway.json
-// (Config as Code ends 2027-01-01). Preview with `railway config plan`; it
-// should show no destructive changes against production before anyone runs
-// `railway config migrate cutover` and `railway config apply`.
+// Railway infrastructure as code for the app service (replaced railway.json,
+// 2026-12-31). Preview with `railway config plan` before `railway config apply`.
 //
 // This repository manages only its own resources in the environment; the
 // Postgres service (pgvector-railway) is not declared here and is left alone.
