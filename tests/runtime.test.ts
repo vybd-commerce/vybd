@@ -143,6 +143,7 @@ describe("chat", () => {
       "save_price_plan",
       "save_research",
       "save_snapshot",
+      "search_business_memory",
       "search_knowledge",
       "shortlist_idea",
       "start_brainstorm",

@@ -1,5 +1,6 @@
 // M5 tools. Every tool an agent can call is listed here; the registry is built from this list (rule 3).
 import { BELIEF_TOOLS } from "./beliefs";
+import { BRAIN_TOOLS } from "./brain";
 import { BRIEF_TOOLS } from "./brief";
 import { KNOWLEDGE_TOOLS } from "./knowledge";
 import { MEMORY_TOOLS } from "./memory";
@@ -20,6 +21,6 @@ import { TASK_TOOLS } from "./tasks";
 import { TEAM_TOOLS } from "./team";
 import { fetchUrl } from "./web";
 
-export const TOOLS = [...BRIEF_TOOLS, ...BELIEF_TOOLS, ...KNOWLEDGE_TOOLS, ...PRODUCT_TOOLS, ...SUPPLIER_TOOLS, setApprovalSettingTool, ...TEAM_TOOLS, ...MEMORY_TOOLS, ...TASK_TOOLS, ...RESEARCH_TOOLS, ...BRAINSTORM_TOOLS, ...COPY_TOOLS, ...PRICING_TOOLS, ...SOURCING_TOOLS, ...INTERVIEW_TOOLS, ...PERSONA_TOOLS, ...MARKET_TOOLS, ...JOB_TOOLS, ...WORK_TOOLS, fetchUrl];
+export const TOOLS = [...BRIEF_TOOLS, ...BELIEF_TOOLS, ...KNOWLEDGE_TOOLS, ...PRODUCT_TOOLS, ...SUPPLIER_TOOLS, setApprovalSettingTool, ...TEAM_TOOLS, ...MEMORY_TOOLS, ...TASK_TOOLS, ...RESEARCH_TOOLS, ...BRAINSTORM_TOOLS, ...COPY_TOOLS, ...PRICING_TOOLS, ...SOURCING_TOOLS, ...INTERVIEW_TOOLS, ...PERSONA_TOOLS, ...MARKET_TOOLS, ...JOB_TOOLS, ...WORK_TOOLS, ...BRAIN_TOOLS, fetchUrl];
 // P0-17: jobs stand-in (state machine + price list). Phase 1 replaces it behind JobService.
 export { createFakeJobs, type FakeJobs } from "./jobs-fake";
