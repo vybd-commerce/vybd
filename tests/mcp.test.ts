@@ -79,6 +79,7 @@ describe("listing", () => {
       "propose_brief_edit",
       "recall",
       "review_changes",
+      "search_business_memory",
       "search_knowledge",
       "shape_brand",
       "show_brand",

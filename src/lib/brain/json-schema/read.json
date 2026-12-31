@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vybd-commerce/vybd-brain/contract/json-schema/read.json",
+  "title": "Search and ask (CONTRACT.md \u00a76)",
+  "$defs": {
+    "source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "record"
+            },
+            "type": {
+              "enum": [
+                "brief",
+                "belief",
+                "knowledge",
+                "product"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          },
+          "required": [
+            "kind",
+            "type",
+            "id",
+            "version"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "team_chat"
+            },
+            "author": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "kind",
+            "at"
+          ]
+        }
+      ]
+    },
+    "searchRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "business": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "brand": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "records",
+              "team_chat"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "audience": {
+          "const": "team"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "k": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      },
+      "required": [
+        "business",
+        "query",
+        "audience"
+      ]
+    },
+    "searchResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "enum": [
+                  "fact",
+                  "decision",
+                  "constraint",
+                  "hypothesis",
+                  "idea",
+                  "preference"
+                ]
+              },
+              "section": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "score": {
+                "type": "number"
+              },
+              "source": {
+                "$ref": "#/$defs/source"
+              }
+            },
+            "required": [
+              "text",
+              "kind",
+              "section",
+              "source"
+            ]
+          }
+        }
+      },
+      "required": [
+        "results"
+      ]
+    },
+    "askRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "business": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "brand": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "records",
+              "team_chat"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "audience": {
+          "const": "team"
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "business",
+        "question",
+        "audience"
+      ]
+    },
+    "askResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "answer": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source"
+          }
+        }
+      },
+      "required": [
+        "answer",
+        "sources"
+      ]
+    }
+  }
+}

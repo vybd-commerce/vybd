@@ -1,0 +1,485 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vybd-commerce/vybd-brain/contract/json-schema/record-events.json",
+  "title": "POST /v1/memory/events (CONTRACT.md \u00a74)",
+  "$defs": {
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "business": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "brand": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "record": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "enum": [
+                "brief",
+                "belief",
+                "knowledge",
+                "product"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "type",
+            "id",
+            "version"
+          ]
+        },
+        "op": {
+          "enum": [
+            "upsert",
+            "delete"
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "data": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "id",
+        "business",
+        "brand",
+        "record",
+        "op",
+        "at",
+        "author"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "delete"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "data"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "upsert"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "data"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "upsert"
+              },
+              "record": {
+                "properties": {
+                  "type": {
+                    "const": "brief"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/brief"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "upsert"
+              },
+              "record": {
+                "properties": {
+                  "type": {
+                    "const": "belief"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/belief"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "upsert"
+              },
+              "record": {
+                "properties": {
+                  "type": {
+                    "const": "knowledge"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/knowledge"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "upsert"
+              },
+              "record": {
+                "properties": {
+                  "type": {
+                    "const": "product"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/product"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "brief": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "oneLiner": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "customer": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "problem": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "alternative": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "positioning": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "price": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "goals": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "competitors": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "maxItems": 30
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "maxItems": 30
+            },
+            "nameDirections": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "maxItems": 30
+            },
+            "openQuestions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "maxItems": 30
+            }
+          },
+          "required": []
+        }
+      },
+      "required": [
+        "fields"
+      ]
+    },
+    "belief": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "voice",
+            "value",
+            "rule"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        }
+      },
+      "required": [
+        "kind",
+        "text"
+      ]
+    },
+    "knowledge": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200000
+        },
+        "origin": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "trust": {
+          "enum": [
+            "external",
+            "internal",
+            "trusted"
+          ]
+        },
+        "checkBy": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "required": [
+        "title",
+        "text",
+        "trust"
+      ]
+    },
+    "product": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "handle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "productType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "maxItems": 100
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              },
+              "sku": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "price": {
+                "type": "string",
+                "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+              },
+              "compareAtPrice": {
+                "type": "string",
+                "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+              }
+            },
+            "required": [
+              "title",
+              "price"
+            ]
+          },
+          "maxItems": 250,
+          "minItems": 1
+        }
+      },
+      "required": [
+        "title",
+        "handle",
+        "tags",
+        "currency",
+        "variants"
+      ]
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "status": {
+          "enum": [
+            "applied",
+            "duplicate",
+            "stale",
+            "unknown_space",
+            "rejected"
+          ]
+        },
+        "error": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "id",
+        "status"
+      ]
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/event"
+      },
+      "minItems": 1,
+      "maxItems": 100
+    }
+  },
+  "required": [
+    "events"
+  ],
+  "response": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "results": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/result"
+        }
+      }
+    },
+    "required": [
+      "results"
+    ]
+  }
+}

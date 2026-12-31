@@ -1231,3 +1231,21 @@ export const workDeliveries = pgTable("work_deliveries", {
   jobId: uuid("job_id"),
   receivedAt: timestamp("received_at").notNull().defaultNow(),
 });
+
+/**
+ * What vybd-brain last got for each brand record (its CONTRACT.md §4): a fingerprint and the version the brain has.
+ * Written by the brain_sync_* functions (migration 0038); a brand sees only its own rows.
+ */
+export const brainSync = pgTable(
+  "brain_sync",
+  {
+    recordType: text("record_type").notNull(),
+    recordId: uuid("record_id").notNull(),
+    businessId: uuid("business_id").notNull(),
+    brandId: uuid("brand_id").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    version: integer("version").notNull(),
+    syncedAt: timestamp("synced_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.recordType, t.recordId] })],
+);

@@ -8,6 +8,7 @@ export const TOOL_TITLES: Record<string, string> = {
   list_beliefs: "Read voice, values and rules",
   get_belief: "Read a belief",
   search_knowledge: "Search the brand's knowledge",
+  search_business_memory: "Search the business's memory",
   get_knowledge_item: "Read a knowledge item",
   list_knowledge: "List the brand's knowledge",
   find_products: "Find products",

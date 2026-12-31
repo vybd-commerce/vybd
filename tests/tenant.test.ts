@@ -50,6 +50,8 @@ async function fillBrand(tx: Tx, brandId: string, userId: string) {
     .returning();
   await tx.insert(schema.approvals).values({ brandId, actionId: action.id });
   await tx.insert(schema.policies).values({ brandId, actionClass: "draft", mode: "ask", version: 1, createdBy: userId });
+  const [own] = await tx.select({ businessId: schema.brands.businessId }).from(schema.brands).where(sqlEq(schema.brands.id, brandId));
+  await tx.insert(schema.brainSync).values({ recordType: "brief", recordId: brandId, businessId: own.businessId, brandId, fingerprint: "v1", version: 1 });
   const [belief] = await tx.insert(schema.beliefs).values({ brandId, kind: "rule", text: "secret floor", check: { type: "price_floor", minCents: 3000 } }).returning();
   await tx.insert(schema.beliefVersions).values({ brandId, beliefId: belief.id, version: 1, kind: "rule", text: "secret floor", active: true });
   const [item] = await tx.insert(schema.knowledgeItems).values({ brandId, title: "secret item", createdBy: userId }).returning();
