@@ -1,6 +1,6 @@
 # Handoff
 
-For Claude Code (or a person) picking this up. Repo: private `vybd-commerce/vybd` (moved from `ashwin2912/vybd`; the old URL redirects). Default branch is `main`; work lands by pull request. Updated 2026-12-28.
+For Claude Code (or a person) picking this up. Repo: public `vybd-commerce/vybd`, formerly `vybd-agent` (old URLs redirect). The app's private build history is archived read-only in `vybd-commerce/vybd-app-archive`. Default branch is `main`; work lands by pull request (one review plus the `app` check). Updated 2026-12-30.
 
 The person running this isn't an engineer: explain in plain words, and give exact clicks and commands.
 
@@ -8,7 +8,7 @@ The person running this isn't an engineer: explain in plain words, and give exac
 
 - **Live:** `app.vybd.ai` on Railway (project `vybd`: service `vybd` for web and worker, plus Postgres `pgvector-railway`), deployed from `chat-first` on 2026-12-27. Invite-only; everyone else joins the waitlist, approved at `/ops/waitlist`.
 - **Checked on 2026-12-28 on `main`, with real Postgres:** typecheck, lint, all 494 tests, and the production build pass. The 6 failures noted earlier came from the in-memory stand-in database.
-- **vybd-agent is being folded in.** Every vybd-agent branch is kept here as `archive/agent-*`, and tag `agent-final` marks its last commit. `CONSOLIDATION.md` lists each of its features and what happens to it.
+- **vybd-agent is folded in.** On 2026-12-30 this app moved into the vybd-agent repo as a fast-forward of its `main`, so everyone's history is kept, and the repo was renamed `vybd`. vybd-agent work merged after Nov 24 (products, positioning, readiness, job threads and more) is in the history but not in the code: it is re-ported as issues. Branches never published (`archive/agent-staging`, `archive/agent-brand-studio`, `archive/agent-wip-tasks-original`) live only in `vybd-app-archive`. `CONSOLIDATION.md` lists each old feature and what happens to it.
 
 ## Split, cleanup and CI/CD (2026-12-28)
 

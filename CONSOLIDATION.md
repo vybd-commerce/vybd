@@ -8,6 +8,8 @@ vybd-agent (`vybd-commerce/vybd-agent`, public) is being folded into this app. N
 
 The plan is in `HANDOFF.md`. Each row below says what happens to one vybd-agent feature.
 
+**Repo move, 2026-12-30.** vybd-agent kept merging after `c999b85`: its `main` reached `bed61ab` (Dec 21, 58 commits). PR #10 joined that history with an `ours` merge (code unchanged), then this app was pushed to the vybd-agent repo as a fast-forward and the repo renamed `vybd`. The private repo became `vybd-app-archive` (archived). Features from those 58 commits are re-ported as issues labelled `re-port`.
+
 **Closed on 2026-12-28.** Every feature has a decision. Nothing more is folded in from vybd-agent's code: rows still marked **To port** or **To review** are rebuilt in this app as new work (HANDOFF plan, step 3), with the `archive/agent-*` branches as reference only. This file is no longer updated.
 
 | vybd-agent feature | Where it lives | Status | In this app |
