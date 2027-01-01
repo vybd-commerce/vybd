@@ -78,6 +78,8 @@ export const TOOL_TITLES: Record<string, string> = {
   delete_persona: "Delete a persona",
   start_market_snapshot: "Start a market snapshot",
   save_snapshot: "Add a market snapshot",
+  start_positioning: "Start positioning",
+  save_positioning: "Add positioning options",
   quote_job: "Get a quote for a job",
   approve_job: "Approve and pay for a job",
   list_jobs: "Read jobs",
