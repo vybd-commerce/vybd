@@ -19,6 +19,7 @@ export {
 export { createFakeKnowledge, type FakeKnowledge, type KnowledgeItem, type KnowledgeSeed } from "./fake";
 export {
   createItem,
+  currentItemsTitled,
   deleteItem,
   fileForDownload,
   getItem,

@@ -85,6 +85,7 @@ describe("listing", () => {
       "start_brainstorm",
       "start_market_snapshot",
       "start_personas",
+      "start_positioning",
       "start_research",
       "start_supplier_search",
     ]);

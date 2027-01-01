@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { db, schema, type Tx } from "@/db";
 import type { Ctx, MemberRole, SearchHit, Trust, Visibility } from "@/lib/contracts";
 import { deleteFile, InvalidStateError, NotFoundError } from "@/lib/core";
@@ -214,6 +214,18 @@ async function visibleItem(tx: Tx, ctx: Pick<Ctx, "brandId" | "role">, itemId: s
     .where(and(eq(schema.knowledgeItems.brandId, ctx.brandId), eq(schema.knowledgeItems.id, itemId), visibleTo(ctx.role)));
   if (!row) throw new NotFoundError("Knowledge item not found");
   return asSummary(row);
+}
+
+/** Current items whose title starts with `prefix`, newest first: earlier runs of a tool that names its items that way. */
+export async function currentItemsTitled(tx: Tx, ctx: Pick<Ctx, "brandId" | "role">, prefix: string) {
+  const K = schema.knowledgeItems;
+  const rows = await tx
+    .select({ itemId: K.id, title: K.title, updatedAt: K.updatedAt, checkBy: K.checkBy })
+    .from(K)
+    .where(and(eq(K.brandId, ctx.brandId), ilike(K.title, `${prefix}%`), isNull(K.replacedBy), visibleTo(ctx.role)))
+    .orderBy(desc(K.updatedAt))
+    .limit(10);
+  return rows.map((r) => ({ itemId: r.itemId, title: r.title, updated: r.updatedAt.toISOString().slice(0, 10), checkBy: r.checkBy }));
 }
 
 export async function createItem(tx: Tx, ctx: Pick<Ctx, "brandId" | "principalId"> & { role?: MemberRole }, item: NewItem, actionId?: string) {
